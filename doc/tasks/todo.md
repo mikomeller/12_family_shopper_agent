@@ -1,6 +1,6 @@
 <!--
-Author:    mikomeller
-Version:   0.1.11
+Author:    mikomeller, rhaveen-sa
+Version:   0.1.12
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -190,3 +190,11 @@ Input: panel review `doc/reviews/2026-11-27_pitch_panel_review.md`. Owner said g
 - [x] Docs: README, demo script, Docker runbook, handover, pending, lessons, `prompt.md`, orchestrator
 - [ ] Human click-through; TrustBoris connection; live idealo; L3 with a real LLM
 - Results: 2026-11-27 late evening: `uv run pytest -q` 191 passed, 16 skipped; ruff clean; `ui_wallet_smoke.mjs` 67 of 67; story replay twice on the demo container: finished both times; afterwards three orders (Child 10,99 €, Child 30,98 €, Teen 79,99 €), Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Not run: human click-through, Boris, live idealo, L3 with a real LLM.
+
+## Task 9 — Affinidi TrustBoris LLM Gateway preset, UI sign-up flow and local CLI setup (2026-11-29, rhaveen-sa)
+Diagram: [`doc/diagrams/boris_gateway_config.mmd`](../diagrams/boris_gateway_config.mmd)
+- [x] Install `boris` CLI v0.1.35 locally (SHA256 verified against `affinidi-ai/tap`), run `boris login --url https://trustboris.ai` and `boris env pull` into git-ignored `.env`
+- [x] Add `boris` provider preset and `OPENAI_BASE_URL` / `BORIS_*` auto-detection to `src/llm-provider.js`
+- [x] Add TrustBoris sign-up link, CLI copy action and API key form support in `web/shopper-app.jsx` and `web/styles.css`
+- [x] Document TrustBoris env vars in `.env.example`, `README.md`, `doc/runbooks/boris_agent_setup.md` and `doc/handover/HANDOVER.md`
+- [x] Add TrustBoris provider checks to `scripts/ui_wallet_smoke.mjs` and run pytest, ruff, vite build and smoke tests (ruff clean, pytest 239 passed / 16 skipped, demo 5/5, vite build ok, budget check 10/10, ui_wallet_smoke 77/77)

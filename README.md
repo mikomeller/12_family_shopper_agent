@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.15
+Version:   0.1.16
 Filename:  README.md
 Pathname:  README.md
 Purpose:   Overview, structure and first-time setup of 12_family_shopper_agent
@@ -25,8 +25,8 @@ Website design: [`doc/design/website_design.md`](doc/design/website_design.md)
 Up to the budget the trust layer decides. Above it, a parent steps in: the member asks (button **Ask a parent**, route `POST /api/family/request-approval`, chat tool `request_parent_approval`), the parent approves or rejects. A parent-approved order counts against the member's budget and the family budget.
 
 - **Live product search.** The app signs in to the official idealo MCP (`https://mcp.idealo.com/mcp`) with OAuth and searches real offers and price history.
-- **Your own model.** A parent enters the provider, model and API key in the app: OpenAI, Nebius Token Factory or any OpenAI-compatible endpoint.
-  The key stays in server memory. It is never written to disk and never sent back to the browser.
+- **Your own model.** A parent enters the provider, model and API key in the app: Affinidi TrustBoris LLM Gateway, OpenAI, Nebius Token Factory or any OpenAI-compatible endpoint.
+  The key stays in server memory. It is never written to disk and never sent back to the browser. Or run `boris login --url https://trustboris.ai && boris env pull` to fill the git-ignored `.env`.
 - **Limits in the wallet, not in the prompt.** Every order goes through our Family Wallet MCP. It counts money in whole cents and checks
   the limit and writes the order in one database step. It refuses an order above a member's budget, a forged caller and an approval from a non-parent, whatever the model asks.
 - **The server checks every price.** The model only names what to buy. The server looks up the price, shop and link itself.
@@ -82,7 +82,7 @@ The wallet keeps the money safe on its own. TrustBoris controls the agent around
 | Throttle and response cache | protects the idealo quota (500 calls a day) and the model budget |
 | Backup model | shopping keeps working when one model provider fails |
 
-Status: Boris is designed in and the Boris CLI runs in Docker. The agent is not yet connected in Boris Agent Builder.
+Status: Boris is designed in, the `boris` CLI (v0.1.35) runs locally and in Docker, and the web app includes an **Affinidi TrustBoris LLM Gateway** preset with a sign-up link and `boris env pull` auto-detection (diagram: [`doc/diagrams/boris_gateway_config.mmd`](doc/diagrams/boris_gateway_config.mmd)). The wallet has `BorisResolver` (`WALLET_IDENTITY_RESOLVER=boris`). Live Agent Gateway tool gating and an upstream provider key inside TrustBoris are not yet switched on for the hosted demo.
 
 ## Tested
 ```bash

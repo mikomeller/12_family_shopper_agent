@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.2
+Version:   0.2.3
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -503,6 +503,7 @@ export default function ShopperApp() {
   const [llmForm, setLlmForm] = useState({ providerId: "openai", baseUrl: "", model: "", apiKey: "" });
   const [llmError, setLlmError] = useState("");
   const [llmSaving, setLlmSaving] = useState(false);
+  const [borisCopied, setBorisCopied] = useState(false);
   const api = (url, options = {}) => fetch(url, { ...options, headers: { ...(options.headers || {}), "X-Family-Member": accountRef.current } });
   const switchAccount = (id) => { try { localStorage.setItem("familyMember", id); } catch { /* ignore */ } setAccount(id); setError(""); };
   const [members, setMembers] = useState([]);
@@ -905,7 +906,7 @@ export default function ShopperApp() {
           <button className="ghost-button" type="button" onClick={() => connectIdealo(true)} disabled={connecting}>Reconnect idealo</button>
         </div>
       </header>
-      {offline ? <div className="offline-banner">Sample catalogue. A parent can add a model key under Model provider to search idealo live.</div> : llmMode && <div className="offline-banner">Model: {llmMode.replace("llm:", "")} · catalogue: {catalogue === "live" ? "live idealo" : "idealo mock"}</div>}
+      {offline ? <div className="offline-banner">Sample catalogue. A parent can add a model key under Model provider to search idealo live.</div> : llmMode && <div className="offline-banner">Model: {llmMode === "llm:boris" ? "TrustBoris LLM Gateway" : llmMode.replace("llm:", "")} · catalogue: {catalogue === "live" ? "live idealo" : "idealo mock"}</div>}
       <div className="toast-area" aria-live="polite">{notice && <div className="toast">{notice}</div>}</div>
       <div className="who-bar" style={{ "--who": info.color }}>
         <div className="who-ring"><Ring size={72} stroke={9} label={`${info.label} spending`} arcs={[
@@ -1000,15 +1001,23 @@ export default function ShopperApp() {
             <label htmlFor="llm-provider">Provider</label>
             <select id="llm-provider" value={llmForm.providerId} onChange={(event) => fillLlmForm(llmInfo, event.target.value)}>{llmInfo.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
             {(() => { const p = llmInfo.providers.find((x) => x.id === llmForm.providerId); return <>
+              {p?.signupUrl && <div className="boris-signup-box">
+                <strong>Affinidi TrustBoris sign-up</strong>
+                <span>Create a free account with an email code on trustboris.ai, then copy your project LLM Gateway URL and API key below.</span>
+                <div className="boris-signup-actions">
+                  <a className="boris-signup-link" href={p.signupUrl} target="_blank" rel="noreferrer">Sign up with email at trustboris.ai <Icon name="arrow" size={14} /></a>
+                  <button type="button" className="secondary-button" onClick={() => { navigator.clipboard?.writeText("boris login --url https://trustboris.ai && boris env pull").catch(() => {}); setBorisCopied(true); setTimeout(() => setBorisCopied(false), 2000); }}>{borisCopied ? "Copied CLI command" : "Copy boris login"}</button>
+                </div>
+              </div>}
               <label htmlFor="llm-url">Base URL</label>
-              <input id="llm-url" autoComplete="off" value={llmForm.baseUrl} readOnly={!p?.editableBaseUrl} onChange={(event) => setLlmForm({ ...llmForm, baseUrl: event.target.value })} placeholder="https://…/v1" required />
+              <input id="llm-url" autoComplete="off" value={llmForm.baseUrl} readOnly={!p?.editableBaseUrl} onChange={(event) => setLlmForm({ ...llmForm, baseUrl: event.target.value })} placeholder={p?.urlPlaceholder || "https://…/v1"} required />
               {p?.unverified && <small>Unverified: check the base URL in your Nebius console.</small>}
               {p?.note && <small>{p.note}</small>}
+              <label htmlFor="llm-model">Model</label>
+              <input id="llm-model" autoComplete="off" value={llmForm.model} onChange={(event) => setLlmForm({ ...llmForm, model: event.target.value })} required />
+              <label htmlFor="llm-key">{p?.keyLabel || "API key"}</label>
+              <input id="llm-key" type="password" autoComplete="off" value={llmForm.apiKey} onChange={(event) => setLlmForm({ ...llmForm, apiKey: event.target.value })} placeholder={llmInfo.active.hasKey ? "leave empty to keep the current key" : "paste your key"} />
             </>; })()}
-            <label htmlFor="llm-model">Model</label>
-            <input id="llm-model" autoComplete="off" value={llmForm.model} onChange={(event) => setLlmForm({ ...llmForm, model: event.target.value })} required />
-            <label htmlFor="llm-key">API key</label>
-            <input id="llm-key" type="password" autoComplete="off" value={llmForm.apiKey} onChange={(event) => setLlmForm({ ...llmForm, apiKey: event.target.value })} placeholder={llmInfo.active.hasKey ? "leave empty to keep the current key" : "paste your key"} />
             <small>The key stays in this server's memory only; it is not saved to disk and is gone after a restart. Use a key you can revoke.</small>
             {llmError && <div className="modal-error" role="alert">{llmError}</div>}
             <div className="modal-actions"><button type="button" className="modal-cancel" onClick={forgetLlmKey} disabled={llmSaving || !llmInfo.active.hasKey}>Forget key</button><button type="submit" className="modal-save" disabled={llmSaving}>{llmSaving ? "Saving…" : "Save"}</button></div>

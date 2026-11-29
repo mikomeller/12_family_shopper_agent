@@ -1,6 +1,6 @@
 <!--
-Author:    mikomeller
-Version:   0.1.1
+Author:    mikomeller, rhaveen-sa
+Version:   0.1.2
 Filename:  boris_agent_setup.md
 Pathname:  doc/runbooks/boris_agent_setup.md
 Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set identity, gating, screening, throttle, cache, backup model (stories #9, #11-#16)
@@ -22,8 +22,14 @@ Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set
    Expected: the server waits for MCP clients. Unverified.
 5. `check_discount` is a read-only tool on the "deal-tools" server (`doc/design/discount_check.md`). Which process serves it (wallet, mock or a third server) is **not stated in the inputs**; ask the builder before step 12.
 
-## B. Create the agent (story #9)
-6. Sign in: `boris login --url https://trustboris.ai` (container: `--device`, see `boris_docker.md`). Expected: signed in.
+## B. Sign in and pull connection variables (verified 2026-11-29)
+6. Sign in: `boris login --url https://trustboris.ai` (container: `--device`, see `boris_docker.md`). Chrome opens and confirms the login. Verified with `boris 0.1.35`.
+6b. Pull the project's gateway URLs and keys into the git-ignored `.env` (mode `0600`):
+    `boris env pull --project <your-project-slug>`
+    Verified output writes: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `BORIS_AGENT_URL`, `BORIS_AGENT_HEADER` (`x-boris-api-key`) and `BORIS_AGENT_KEY`. Never commit `.env`.
+    `src/llm-provider.js` auto-detects the `boris` preset from `OPENAI_BASE_URL` and routes chat completions through the TrustBoris LLM Gateway. Make sure the project's model in the TrustBoris dashboard uses included credits or a saved upstream provider key (otherwise `/chat/completions` returns `401 source_authentication_failed`).
+
+## B2. Create the agent (story #9, dashboard steps unverified)
 7. In the dashboard, create a new agent named `Family Buyer` in Agent Builder.
 8. Open `agent/family_buyer_system_prompt.md`. Copy only the text inside the fenced block. Paste it as the agent's system prompt.
 9. Connect the idealo tools. For the demo use the mock (step 4). For the real server the endpoint is `https://mcp.idealo.com/mcp` (OAuth 2.0 with DCR and PKCE; trial tier 500 calls a day, 3 requests a second; verified in research, not tested here).

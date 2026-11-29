@@ -1,6 +1,6 @@
 <!--
-Author:    mikomeller
-Version:   0.1.9
+Author:    mikomeller, rhaveen-sa
+Version:   0.1.10
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -49,6 +49,17 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Pitch deck `pitch/` (owner) | added by the owner, commit 0f82ed1, merged with PR #59; not edited by the agents; `pitch/*.py` exempt from the line-length lint rule |
 | Demo wallet reset and story flow (PR #73, PR #74, merge commit b92ae10; independent review: approve, CI green) | `POST /api/demo/reset`: only with `ALLOW_DEMO_RESET=1` (set for the demo container in `compose.yaml`, off by default: 404), parent only (403), body `{"confirm":"reset-demo-wallet"}` (400); runs `scripts/reset_demo_wallet.py`, one transaction deletes all orders and approval requests and restores the caps 400/50/20; db file, members, tokens stay; not a chat tool. Story UI: "now" banner, three collapsible cases, "Story finished" summary, "Play again" with a confirmation dialog. `scripts/story_replay.mjs` replays the story in headless Chrome (exit 0 only when "Story finished" appears). Verified: pytest 191 passed, 16 skipped; ruff clean; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 67 of 67; replay twice on the demo container (clean and used wallet), then three orders, Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Deck `pitch/pitch.html` shows three cases. Demo container runs this build at `http://localhost:6274`, clean wallet |
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
+
+## Update 2026-11-29 (rhaveen-sa)
+- **TrustBoris CLI login and `boris env pull` verified locally** (`boris 0.1.35` arm64 macOS binary, SHA256 verified from `affinidi-ai/tap`).
+  - `boris env pull` writes 5 variables into git-ignored `.env` (mode `0600`): `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `BORIS_AGENT_URL`, `BORIS_AGENT_HEADER` (`x-boris-api-key`) and `BORIS_AGENT_KEY`.
+  - Verified against the live TrustBoris LLM Gateway: `GET <OPENAI_BASE_URL>/models` returns HTTP 200 with the project's model (`claude-sonnet-5-5`). `POST /chat/completions` returned 401 `source_authentication_failed` while the project's model was in `direct` mode without an upstream provider key configured in TrustBoris.
+- **App TrustBoris LLM Gateway preset (`src/llm-provider.js` v0.1.2, `web/shopper-app.jsx` v0.2.3, `web/styles.css` v0.2.2, `.env.example`):**
+  - Added `boris` ("Affinidi TrustBoris LLM Gateway") preset with `chat-completions` tool loop and automatic `.env` detection for `OPENAI_BASE_URL` (Affinidi/TrustBoris hosts) or `BORIS_LLM_BASE_URL` / `BORIS_API_KEY`.
+  - Added a TrustBoris email sign-up box (`https://trustboris.ai`) and `boris login --url https://trustboris.ai && boris env pull` copy button inside the parent-only Model provider dialog.
+  - Added diagram `doc/diagrams/boris_gateway_config.mmd` and 5 TrustBoris checks in `scripts/ui_wallet_smoke.mjs`.
+  - Verified: `uv run ruff check .` clean; `uv run pytest -q` 239 passed, 16 skipped; `scripts/demo.py` 5/5; `npm run build` ok; `offline_agent_budget_check.mjs` 10/10; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 77/77.
+  - Still open: switch TrustBoris model to managed credits or add upstream provider key in the TrustBoris dashboard, wire the Agent Gateway tunnel and verify live `BorisResolver` `_meta` forwarding (spike #4).
 
 ## Update 2026-11-27 evening (rhaveen-sa)
 - Pitch: `pitch/pitch.html` is the Rings deck (8 main and 2 backup slides); plain fallback `pitch/pitch_plain.html`; 2 minute script `pitch/pitch_script_2min.md`.

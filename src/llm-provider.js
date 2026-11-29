@@ -1,9 +1,28 @@
-// Author:    mikomeller
-// Version:   0.1.1
+// Author:    mikomeller, rhaveen-sa
+// Version:   0.1.2
 // Filename:  llm-provider.js
 // Pathname:  src/llm-provider.js
-// Purpose:   Bring-your-own model provider: preset registry, in-memory key store (never on disk, never returned), Chat Completions tool loop
+// Purpose:   Bring-your-own model provider (incl. Affinidi TrustBoris LLM Gateway): preset registry, in-memory key store, Chat Completions tool loop
+function isBorisUrl(value) {
+  try {
+    const { hostname } = new URL(String(value || "").trim());
+    return hostname === "trustboris.ai" || hostname.endsWith(".trustboris.ai") || hostname.endsWith(".affinidi.io");
+  } catch { return false; }
+}
+
 const PRESETS = [
+  {
+    id: "boris",
+    label: "Affinidi TrustBoris LLM Gateway",
+    baseUrl: process.env.BORIS_LLM_BASE_URL || (isBorisUrl(process.env.OPENAI_BASE_URL) ? process.env.OPENAI_BASE_URL : ""),
+    defaultModel: process.env.BORIS_LLM_MODEL || "claude-sonnet-5-5",
+    api: "chat-completions",
+    editableBaseUrl: true,
+    signupUrl: "https://trustboris.ai",
+    keyLabel: "TrustBoris LLM Gateway API key",
+    urlPlaceholder: "https://agent-stream-.../models/<project-slug>/v1",
+    note: "Sign in with your email at trustboris.ai, or run boris login and boris env pull to fill .env.",
+  },
   { id: "openai", label: "OpenAI / Codex API key", baseUrl: "https://api.openai.com/v1", defaultModel: process.env.OPENAI_MODEL || "gpt-6.2-sol", api: "responses", editableBaseUrl: false },
   // Base URL confirmed on docs.tokenfactory.nebius.com (2026-11-27). The default model is a guess: pick one from your Nebius console.
   { id: "nebius", label: "Nebius Token Factory", baseUrl: "https://api.tokenfactory.nebius.com/v1", defaultModel: "meta-llama/Llama-3.3-70B-Instruct", api: "chat-completions", editableBaseUrl: true, unverified: false, modelUnverified: true, note: "Base URL taken from Nebius' documentation; check the model name in your Nebius console." },
@@ -26,23 +45,47 @@ export function validateBaseUrl(value) {
 let config = initialConfig();
 function initialConfig() {
   const e = process.env;
-  const providerId = preset(e.LLM_PROVIDER) ? e.LLM_PROVIDER : (!e.LLM_API_KEY && e.OPENAI_API_KEY ? "openai" : (e.LLM_API_KEY ? "custom" : "openai"));
+  const borisOpenaiBase = isBorisUrl(e.OPENAI_BASE_URL);
+  const customOpenaiBase = Boolean(e.OPENAI_BASE_URL && !validateBaseUrl(e.OPENAI_BASE_URL) && e.OPENAI_BASE_URL.trim().replace(/\/+$/, "") !== "https://api.openai.com/v1");
+  let providerId;
+  if (preset(e.LLM_PROVIDER)) providerId = e.LLM_PROVIDER;
+  else if (!e.LLM_API_KEY && (e.BORIS_API_KEY || e.BORIS_LLM_BASE_URL || borisOpenaiBase)) providerId = "boris";
+  else if (!e.LLM_API_KEY && e.OPENAI_API_KEY) providerId = customOpenaiBase ? "custom" : "openai";
+  else if (e.LLM_API_KEY) providerId = "custom";
+  else providerId = "openai";
   const p = preset(providerId);
-  const apiKey = e.LLM_API_KEY || (providerId === "openai" ? e.OPENAI_API_KEY : "") || "";
-  const baseUrl = e.LLM_BASE_URL && !validateBaseUrl(e.LLM_BASE_URL) ? e.LLM_BASE_URL.trim() : p.baseUrl;
-  return { providerId, baseUrl, model: e.LLM_MODEL || p.defaultModel, apiKey };
+  const rawBase = e.LLM_BASE_URL
+    || (providerId === "boris" ? (e.BORIS_LLM_BASE_URL || (borisOpenaiBase ? e.OPENAI_BASE_URL : "")) : "")
+    || (providerId === "custom" && customOpenaiBase ? e.OPENAI_BASE_URL : "");
+  const baseUrl = (rawBase && !validateBaseUrl(rawBase) ? rawBase.trim() : p.baseUrl).replace(/\/+$/, "");
+  const apiKey = e.LLM_API_KEY
+    || (providerId === "boris" ? (e.BORIS_API_KEY || (borisOpenaiBase ? e.OPENAI_API_KEY : "")) : "")
+    || (providerId === "openai" ? e.OPENAI_API_KEY : "")
+    || (providerId === "custom" && customOpenaiBase ? e.OPENAI_API_KEY : "")
+    || "";
+  const model = e.LLM_MODEL
+    || (providerId === "boris" ? e.BORIS_LLM_MODEL : "")
+    || (providerId === "openai" ? e.OPENAI_MODEL : "")
+    || p.defaultModel;
+  return { providerId, baseUrl, model, apiKey };
 }
 
-export const hasKey = () => Boolean(config.apiKey);
+export const hasKey = () => Boolean(config.apiKey && config.baseUrl);
 export const activeConfig = () => ({ ...config });
 export const activeApi = () => preset(config.providerId).api;
 export const mode = () => (hasKey() && process.env.OFFLINE_DEMO !== "1" ? `llm:${config.providerId}` : "offline-mock");
 
-// Public view: never contains the key, only whether one exists and its last 4 characters.
+// Public view: never contains any key, only whether one exists and its last 4 characters.
 export function publicState() {
   return {
     providers: presets(),
     active: { providerId: config.providerId, baseUrl: config.baseUrl, model: config.model, hasKey: hasKey(), keyLast4: hasKey() ? config.apiKey.slice(-4) : null },
+    boris: {
+      llmGatewayConfigured: config.providerId === "boris" && hasKey(),
+      agentGatewayUrlConfigured: Boolean(process.env.BORIS_AGENT_URL),
+      agentKeyConfigured: Boolean(process.env.BORIS_AGENT_KEY),
+      walletIdentityResolver: process.env.WALLET_IDENTITY_RESOLVER || "token",
+    },
     mode: mode(),
   };
 }
