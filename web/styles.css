@@ -1,6 +1,6 @@
 /*
 Author:    mikomeller, rodrigo, rhaveen-sa
-Version:   0.2.1
+Version:   0.2.2
 Filename:  styles.css
 Pathname:  web/styles.css
 Purpose:   Styles of the Family Shopper web app in the "Rings" design (same system as pitch/pitch.html and doc/design/website_design.md):
@@ -282,3 +282,10 @@ h1,h2{margin:0;letter-spacing:-.02em}h2{font-size:17px;font-weight:700}
   .sum-table td::before{content:attr(data-label) ": ";font-weight:600;color:var(--soft)}
   .who-money{padding-left:0;border-left:0}
 }
+.boris-signup-box{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.boris-signup-box strong{font-size:14px}
+.boris-signup-box span{font-size:13px;color:var(--muted);line-height:1.4}
+.boris-signup-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.boris-signup-link{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;text-decoration:none}
+.boris-signup-link:hover{opacity:.92}
+.boris-signup-actions .secondary-button{min-height:36px;padding:0 14px;font-size:13px}

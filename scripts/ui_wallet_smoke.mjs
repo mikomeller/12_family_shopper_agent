@@ -1,5 +1,5 @@
-// Author:    mikomeller
-// Version:   0.1.9
+// Author:    mikomeller, rhaveen-sa
+// Version:   0.1.10
 // Filename:  ui_wallet_smoke.mjs
 // Pathname:  scripts/ui_wallet_smoke.mjs
 // Purpose:   Smoke test of the Node UI server (offline mode, no OpenAI key) against the Family Wallet; start the server with a fresh WALLET_DB
@@ -201,6 +201,16 @@ if (process.env.FAKE_LLM === "1") {
   const del = await call("DELETE", "/api/llm/key", null, "parent");
   const st2 = await call("GET", "/api/idealo/status");
   check("DELETE /api/llm/key returns to offline-mock", del.status === 200 && del.body.active?.hasKey === false && st2.body.mode === "offline-mock", st2.body.mode);
+  const borisPreset = l0.body.providers?.find((p) => p.id === "boris");
+  check("GET /api/llm lists Affinidi TrustBoris preset with signupUrl", Boolean(borisPreset && borisPreset.signupUrl === "https://trustboris.ai"), JSON.stringify(borisPreset));
+  const borisTeen = await call("POST", "/api/llm", { providerId: "boris", baseUrl: "http://127.0.0.1:3032/v1", model: "claude-sonnet-5-5", apiKey: fakeKey }, "teen");
+  check("POST /api/llm boris as teen is 403", borisTeen.status === 403, borisTeen.body.error);
+  const borisSet = await call("POST", "/api/llm", { providerId: "boris", baseUrl: "http://127.0.0.1:3032/v1", model: "claude-sonnet-5-5", apiKey: fakeKey }, "parent");
+  check("parent sets boris preset: mode llm:boris, hasKey, no key in body", borisSet.status === 200 && borisSet.body.mode === "llm:boris" && borisSet.body.active?.hasKey === true && borisSet.body.boris?.llmGatewayConfigured === true && !JSON.stringify(borisSet.body).includes(fakeKey), JSON.stringify(borisSet.body.active));
+  const borisChat = await call("POST", "/api/chat", { messages: [{ role: "user", content: "Der Hobbit" }] }, "teen");
+  check("boris preset chat reaches Chat Completions tool loop", borisChat.status === 200 && /FAKE-LLM-OK/.test(borisChat.body.reply), borisChat.body.reply || borisChat.body.error);
+  const borisDel = await call("DELETE", "/api/llm/key", null, "parent");
+  check("DELETE /api/llm/key clears boris key", borisDel.status === 200 && borisDel.body.active?.hasKey === false && borisDel.body.boris?.llmGatewayConfigured === false, JSON.stringify(borisDel.body.boris));
 }
 
 if (process.env.DEMO_RESET === "1") {
