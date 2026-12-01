@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.10
+Version:   0.1.11
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -49,6 +49,13 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Pitch deck `pitch/` (owner) | added by the owner, commit 0f82ed1, merged with PR #59; not edited by the agents; `pitch/*.py` exempt from the line-length lint rule |
 | Demo wallet reset and story flow (PR #73, PR #74, merge commit b92ae10; independent review: approve, CI green) | `POST /api/demo/reset`: only with `ALLOW_DEMO_RESET=1` (set for the demo container in `compose.yaml`, off by default: 404), parent only (403), body `{"confirm":"reset-demo-wallet"}` (400); runs `scripts/reset_demo_wallet.py`, one transaction deletes all orders and approval requests and restores the caps 400/50/20; db file, members, tokens stay; not a chat tool. Story UI: "now" banner, three collapsible cases, "Story finished" summary, "Play again" with a confirmation dialog. `scripts/story_replay.mjs` replays the story in headless Chrome (exit 0 only when "Story finished" appears). Verified: pytest 191 passed, 16 skipped; ruff clean; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 67 of 67; replay twice on the demo container (clean and used wallet), then three orders, Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Deck `pitch/pitch.html` shows three cases. Demo container runs this build at `http://localhost:6274`, clean wallet |
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
+
+## Update 2026-12-01 (rhaveen-sa)
+- **TrustBoris free chat fixed.** Cause of `401 source_authentication_failed`: the app sent the project key as `Authorization: Bearer`. The LLM Gateway wants it in `x-boris-api-key` (dashboard, LLM Gateway → Code). Credit and the "direct" mode (one model answers) were not the cause.
+  - `src/llm-provider.js` v0.1.3: the `boris` preset has `keyHeader: "x-boris-api-key"`; other presets still send Bearer.
+  - Verified: `/api/chat` as Child with "Der Hobbit" returns a model answer through the gateway; `http://localhost:6274/?as=child&q=Der%20Hobbit` shows 5 offers in the UI; `?story=1` finishes (3 orders, family 278,04 € left); `offline_agent_budget_check.mjs` passes.
+  - Local dev demo: `.claude/launch.json` (git-ignored) now sets `ALLOW_DEMO_RESET=1` and `WALLET_DB=data/wallet.sqlite`, so "Play again" can reset the wallet.
+  - Not run: full `ui_wallet_smoke.mjs` and pytest after this change.
 
 ## Update 2026-11-29 (rhaveen-sa)
 - **TrustBoris CLI login and `boris env pull` verified locally** (`boris 0.1.35` arm64 macOS binary, SHA256 verified from `affinidi-ai/tap`).

@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.2
+Version:   0.1.3
 Filename:  boris_agent_setup.md
 Pathname:  doc/runbooks/boris_agent_setup.md
 Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set identity, gating, screening, throttle, cache, backup model (stories #9, #11-#16)
@@ -27,7 +27,7 @@ Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set
 6b. Pull the project's gateway URLs and keys into the git-ignored `.env` (mode `0600`):
     `boris env pull --project <your-project-slug>`
     Verified output writes: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `BORIS_AGENT_URL`, `BORIS_AGENT_HEADER` (`x-boris-api-key`) and `BORIS_AGENT_KEY`. Never commit `.env`.
-    `src/llm-provider.js` auto-detects the `boris` preset from `OPENAI_BASE_URL` and routes chat completions through the TrustBoris LLM Gateway. Make sure the project's model in the TrustBoris dashboard uses included credits or a saved upstream provider key (otherwise `/chat/completions` returns `401 source_authentication_failed`).
+    `src/llm-provider.js` auto-detects the `boris` preset from `OPENAI_BASE_URL` and routes chat completions through the TrustBoris LLM Gateway. The LLM Gateway wants the project key in the `x-boris-api-key` header (dashboard: LLM Gateway → Code). A key sent as `Authorization: Bearer` returns `401 source_authentication_failed` on `/chat/completions`, while `/models` still returns 200. The `boris` preset sends `x-boris-api-key` since `src/llm-provider.js` v0.1.3 (verified 2026-12-01).
 
 ## B2. Create the agent (story #9, dashboard steps unverified)
 7. In the dashboard, create a new agent named `Family Buyer` in Agent Builder.
