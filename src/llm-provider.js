@@ -1,5 +1,5 @@
 // Author:    mikomeller, rhaveen-sa
-// Version:   0.1.2
+// Version:   0.1.3
 // Filename:  llm-provider.js
 // Pathname:  src/llm-provider.js
 // Purpose:   Bring-your-own model provider (incl. Affinidi TrustBoris LLM Gateway): preset registry, in-memory key store, Chat Completions tool loop
@@ -20,6 +20,8 @@ const PRESETS = [
     editableBaseUrl: true,
     signupUrl: "https://trustboris.ai",
     keyLabel: "TrustBoris LLM Gateway API key",
+    // TrustBoris dashboard, LLM Gateway → Code (2026-12-01): the project key goes in x-boris-api-key, not Authorization.
+    keyHeader: "x-boris-api-key",
     urlPlaceholder: "https://agent-stream-.../models/<project-slug>/v1",
     note: "Sign in with your email at trustboris.ai, or run boris login and boris env pull to fill .env.",
   },
@@ -111,6 +113,12 @@ export const forgetKey = () => { config = { ...config, apiKey: "" }; };
 // Responses-style tool definitions -> Chat Completions format.
 export const toChatTools = (tools) => tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));
 
+// Auth header for the active provider: a preset with keyHeader sends the key there, the others use Bearer.
+export function authHeaders(apiKey = config.apiKey) {
+  const header = preset(config.providerId)?.keyHeader;
+  return header ? { [header]: apiKey } : { Authorization: `Bearer ${apiKey}` };
+}
+
 // Chat Completions tool loop (up to 6 turns). callTool(name, args) returns a JSON-able result; errors are fed back to the model.
 export async function chatCompletionsLoop({ system, messages, tools, callTool, maxTurns = 6 }) {
   const { baseUrl, model, apiKey } = config;
@@ -119,7 +127,7 @@ export async function chatCompletionsLoop({ system, messages, tools, callTool, m
   for (let turn = 0; turn < maxTurns; turn += 1) {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", ...authHeaders(apiKey) },
       body: JSON.stringify({ model, messages: convo, tools: chatTools }),
     });
     if (!res.ok) {
