@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.11
+Version:   0.1.12
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -49,6 +49,15 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Pitch deck `pitch/` (owner) | added by the owner, commit 0f82ed1, merged with PR #59; not edited by the agents; `pitch/*.py` exempt from the line-length lint rule |
 | Demo wallet reset and story flow (PR #73, PR #74, merge commit b92ae10; independent review: approve, CI green) | `POST /api/demo/reset`: only with `ALLOW_DEMO_RESET=1` (set for the demo container in `compose.yaml`, off by default: 404), parent only (403), body `{"confirm":"reset-demo-wallet"}` (400); runs `scripts/reset_demo_wallet.py`, one transaction deletes all orders and approval requests and restores the caps 400/50/20; db file, members, tokens stay; not a chat tool. Story UI: "now" banner, three collapsible cases, "Story finished" summary, "Play again" with a confirmation dialog. `scripts/story_replay.mjs` replays the story in headless Chrome (exit 0 only when "Story finished" appears). Verified: pytest 191 passed, 16 skipped; ruff clean; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 67 of 67; replay twice on the demo container (clean and used wallet), then three orders, Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Deck `pitch/pitch.html` shows three cases. Demo container runs this build at `http://localhost:6274`, clean wallet |
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
+
+## Update 2026-12-04 (rhaveen-sa)
+- Story #82: wallet tools can run through the TrustBoris Agent Gateway. Opt-in `WALLET_VIA_BORIS=1`; the wallet runs with
+  `WALLET_TRANSPORT=streamable-http` on 127.0.0.1:8765; the member token travels in the request `_meta`. Fail closed, no direct fallback.
+- Boris project agent changed from builtin to tunnelled (`/mcp`) with the owner's yes. The tunnel runs in the owner's terminal
+  (`boris tunnel 8765 --foreground --project calm-aspen-4952`) and only while the Mac is on.
+- Verified through the real gateway: see `doc/runbooks/boris_agent_setup.md` section B3. Not done: feature catalog spike,
+  per-role gating at Boris, always-on hosting (Nebius VM idea), PR.
+- `.env` now has a fixed `WALLET_TOKEN_SECRET` (local only). `.claude/launch.json` (local) has `family-shopper-boris` and `wallet-http`.
 
 ## Update 2026-12-01 (rhaveen-sa)
 - **TrustBoris free chat fixed.** Cause of `401 source_authentication_failed`: the app sent the project key as `Authorization: Bearer`. The LLM Gateway wants it in `x-boris-api-key` (dashboard, LLM Gateway → Code). Credit and the "direct" mode (one model answers) were not the cause.

@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.3
+Version:   0.2.4
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -449,7 +449,7 @@ function Decision({ steps, running }) {
   </section>;
 }
 
-function StorySummary({ steps, finished, members, family, onAgain, onClose }) {
+function StorySummary({ steps, finished, members, family, walletVia, onAgain, onClose }) {
   const get = (id) => steps.find((x) => x.id === id);
   const rows = [
     { c: CASES[0], asked: "Der Hobbit (child)", decided: "Within the child's budget: ordered, no parent needed", paid: "Child's own budget", ok: get("s4")?.state === "ok", amount: get("s4")?.amount },
@@ -462,7 +462,9 @@ function StorySummary({ steps, finished, members, family, onAgain, onClose }) {
     {rows.length > 0 && <table className="sum-table"><thead><tr><th scope="col">Case</th><th scope="col">What was asked</th><th scope="col">What the trust layer decided</th><th scope="col">Who paid</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.c.n}><th scope="row" data-label="Case">Case {r.c.n}</th><td data-label="What was asked">{r.asked}</td><td data-label="What the trust layer decided">{r.decided}</td><td data-label="Who paid">{r.paid}{r.amount ? ` · ${r.amount}` : ""}</td></tr>)}</tbody></table>}
     <p className="sum-budgets"><strong>Budgets after the story:</strong> Child {money(left("child"))} left · Teen {money(left("teen"))} left · Family {money(family?.remainingEur)} left</p>
-    <small className="trail-note">TrustBoris is not connected in this demo: the gateway steps are simulated; the limits are enforced for real by the Family Wallet.</small>
+    <small className="trail-note">{walletVia === "boris-agent-gateway"
+      ? "Every wallet call in this story went through the TrustBoris Agent Gateway, which refuses callers without the project key. Per-role tool gating and screening are not switched on yet; the limits are enforced by the Family Wallet."
+      : "TrustBoris is not connected in this demo: the gateway steps are simulated; the limits are enforced for real by the Family Wallet."}</small>
     <div className="sum-actions"><button type="button" className="mock-buy-button" onClick={onAgain}>Play again</button><button type="button" className="secondary-button" onClick={onClose}>Close</button></div>
   </section>;
 }
@@ -497,6 +499,7 @@ export default function ShopperApp() {
   accountRef.current = account;
   const [offline, setOffline] = useState(false);
   const [llmMode, setLlmMode] = useState("");
+  const [walletVia, setWalletVia] = useState("");
   const [catalogue, setCatalogue] = useState("");
   const [llmOpen, setLlmOpen] = useState(false);
   const [llmInfo, setLlmInfo] = useState(null);
@@ -705,6 +708,7 @@ export default function ShopperApp() {
         setIdealoConnected(Boolean(authState.connected));
         setOffline(authState.mode === "offline-mock");
         setLlmMode(authState.mode || "");
+        setWalletVia(authState.walletVia || "");
         setCatalogue(authState.catalogue || "");
         setIdealoCredentialsSaved(Boolean(authState.credentialsSaved));
         if (authState.error) setError(authState.error);
@@ -906,7 +910,7 @@ export default function ShopperApp() {
           <button className="ghost-button" type="button" onClick={() => connectIdealo(true)} disabled={connecting}>Reconnect idealo</button>
         </div>
       </header>
-      {offline ? <div className="offline-banner">Sample catalogue. A parent can add a model key under Model provider to search idealo live.</div> : llmMode && <div className="offline-banner">Model: {llmMode === "llm:boris" ? "TrustBoris LLM Gateway" : llmMode.replace("llm:", "")} · catalogue: {catalogue === "live" ? "live idealo" : "idealo mock"}</div>}
+      {offline ? <div className="offline-banner">Sample catalogue. A parent can add a model key under Model provider to search idealo live.</div> : llmMode && <div className="offline-banner">Model: {llmMode === "llm:boris" ? "TrustBoris LLM Gateway" : llmMode.replace("llm:", "")} · catalogue: {catalogue === "live" ? "live idealo" : "idealo mock"}{walletVia === "boris-agent-gateway" ? " · wallet: TrustBoris Agent Gateway" : ""}</div>}
       <div className="toast-area" aria-live="polite">{notice && <div className="toast">{notice}</div>}</div>
       <div className="who-bar" style={{ "--who": info.color }}>
         <div className="who-ring"><Ring size={72} stroke={9} label={`${info.label} spending`} arcs={[
@@ -921,7 +925,7 @@ export default function ShopperApp() {
         <section className="chat-column" aria-label="Chat with the shopping agent">
           {storyStarted && <div className="story-slot">
             {story.running ? <NowBanner steps={story.steps} onStop={() => { storyAbort.current = true; }} />
-              : story.finished && !story.closed ? <StorySummary steps={story.steps} finished={story.finished} members={members} family={family} onAgain={() => setResetDialog({ open: true, busy: false, error: "" })} onClose={() => setStory((s) => ({ ...s, closed: true }))} /> : null}
+              : story.finished && !story.closed ? <StorySummary steps={story.steps} finished={story.finished} members={members} family={family} walletVia={walletVia} onAgain={() => setResetDialog({ open: true, busy: false, error: "" })} onClose={() => setStory((s) => ({ ...s, closed: true }))} /> : null}
           </div>}
           <div ref={chatRef} className={`chat-panel ${messages.length ? "has-messages" : ""}`}>
             {messages.length === 0 ? (

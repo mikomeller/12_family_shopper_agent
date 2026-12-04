@@ -1,6 +1,6 @@
 """
 Author:    mikomeller
-Version:   0.1.1
+Version:   0.1.2
 Filename:  identity.py
 Pathname:  src/family_shopper/wallet/identity.py
 Purpose:   Caller identity: Member, IdentityResolver, HMAC TokenResolver, BorisResolver, mint_token
@@ -56,15 +56,32 @@ def mint_token(member_id: str, ttl_s: int, secret: str, clock: Clock = _utc_now)
     return f"{member_id}.{expiry}.{_sign(secret, member_id, expiry)}"
 
 
-class TokenResolver:
-    """Reads WALLET_MEMBER_TOKEN on every call and verifies it with WALLET_TOKEN_SECRET (fail closed)."""
+MEMBER_TOKEN_META_KEY = "family-shopper/member-token"
 
-    def __init__(self, db_path: str | os.PathLike[str], clock: Clock = _utc_now) -> None:
+
+class TokenResolver:
+    """Verifies a signed member token with WALLET_TOKEN_SECRET (fail closed).
+
+    stdio mode: the token comes from WALLET_MEMBER_TOKEN (one process per member).
+    HTTP mode (from_meta=True): the token comes from the request `_meta` under MEMBER_TOKEN_META_KEY,
+    so one server serves all members and the environment is never read for the token.
+    """
+
+    def __init__(
+        self, db_path: str | os.PathLike[str], clock: Clock = _utc_now, from_meta: bool = False
+    ) -> None:
         self._db_path = db_path
         self._clock = clock
+        self._from_meta = from_meta
+
+    def _token(self) -> str:
+        if not self._from_meta:
+            return os.environ.get("WALLET_MEMBER_TOKEN", "")
+        raw = (_request_meta.get() or {}).get(MEMBER_TOKEN_META_KEY)
+        return raw if isinstance(raw, str) else ""
 
     def resolve(self) -> Member:
-        token = os.environ.get("WALLET_MEMBER_TOKEN", "")
+        token = self._token()
         if not token.strip():
             raise IdentityMissing
         secret = os.environ.get("WALLET_TOKEN_SECRET", "")

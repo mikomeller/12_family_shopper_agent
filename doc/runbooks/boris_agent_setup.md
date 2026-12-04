@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.3
+Version:   0.1.4
 Filename:  boris_agent_setup.md
 Pathname:  doc/runbooks/boris_agent_setup.md
 Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set identity, gating, screening, throttle, cache, backup model (stories #9, #11-#16)
@@ -28,6 +28,25 @@ Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set
     `boris env pull --project <your-project-slug>`
     Verified output writes: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `BORIS_AGENT_URL`, `BORIS_AGENT_HEADER` (`x-boris-api-key`) and `BORIS_AGENT_KEY`. Never commit `.env`.
     `src/llm-provider.js` auto-detects the `boris` preset from `OPENAI_BASE_URL` and routes chat completions through the TrustBoris LLM Gateway. The LLM Gateway wants the project key in the `x-boris-api-key` header (dashboard: LLM Gateway → Code). A key sent as `Authorization: Bearer` returns `401 source_authentication_failed` on `/chat/completions`, while `/models` still returns 200. The `boris` preset sends `x-boris-api-key` since `src/llm-provider.js` v0.1.3 (verified 2026-12-01).
+
+## B3. Wallet tools through the Agent Gateway (story #82, verified 2026-12-04)
+The app talks MCP over HTTP to the wallet through the gateway. It sends the project key in `x-boris-api-key` and the
+signed member token in the request `_meta` (`family-shopper/member-token`). The wallet checks the token as before.
+1. `.env` needs one fixed `WALLET_TOKEN_SECRET`. The app and the wallet must use the same value.
+2. Start the wallet in HTTP mode (loopback only), e.g. the `wallet-http` entry in `.claude/launch.json`:
+   `WALLET_TRANSPORT=streamable-http WALLET_DB=data/wallet.sqlite PYTHONPATH=src uv run --env-file .env python -m family_shopper.wallet.server`
+3. Once per project: `boris plan` with `{"changes":{"agent":{"source":"tunnelled","path":"/mcp"}}}`, then `boris apply <plan_id> --wait`
+   (applied 2026-12-04 with the owner's yes).
+4. A person runs `boris tunnel 8765 --foreground --project calm-aspen-4952` and answers `y`. Without `--foreground` the CLI
+   wants a background service, which a hand-copied `~/.local/bin/boris` cannot run (`boris doctor`: "no installer manages").
+5. Start the app with `WALLET_VIA_BORIS=1` (the `family-shopper-boris` entry in `.claude/launch.json`).
+Verified through the real gateway: `/agents/<slug>` maps to the agent path `/mcp` (so `BORIS_AGENT_MCP_PATH` stays empty);
+the request `_meta` reaches the wallet; `ui_wallet_smoke.mjs` 77 of 77 (212 MCP calls through the tunnel); story replay finished
+4 times, "Play again" included; free chat with the real model as child and teen; without the key the gateway answers
+"Caller credential missing or invalid" and the tunnel answers `ingress_key_required`; `boris status` protected_requests 0 → 7.
+Limits: the tunnel works only while this Mac is on. The project key is one caller for Boris, so per-role tool gating at Boris
+is not in place; the wallet is the per-role gate. Always-on hosting: Boris also accepts `{"source":"direct","url":...}` with
+`auth`/`auth_header`, e.g. a VM on Nebius (plan to write).
 
 ## B2. Create the agent (story #9, dashboard steps unverified)
 7. In the dashboard, create a new agent named `Family Buyer` in Agent Builder.

@@ -1,5 +1,5 @@
 // Author:    mikomeller
-// Version:   0.1.1
+// Version:   0.1.2
 // Filename:  story_replay.mjs
 // Pathname:  scripts/story_replay.mjs
 // Purpose:   Replays the guided story in headless Chrome over the DevTools protocol: clicks "Play the story",
@@ -26,9 +26,14 @@ try {
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
   await send("Page.enable"); await send("Runtime.enable");
   await send("Page.navigate", { url }); await sleep(3500);
-  console.log("click Play the story:", await clickText("Play the story")); await sleep(1500);
-  const t1 = await text();
-  const hasDialog = /Reset the demo wallet and play again\?/.test(t1);
+  console.log("click Play the story:", await clickText("Play the story"));
+  // Wait for the reset dialog (used wallet) or the first story case; wallet calls through the TrustBoris gateway take longer.
+  let hasDialog = false;
+  for (let i = 0; i < 40 && !hasDialog; i++) {
+    await sleep(250); const t1 = await text();
+    hasDialog = /Reset the demo wallet and play again\?/.test(t1);
+    if (!hasDialog && i >= 6 && /Case 1/.test(t1)) break;
+  }
   console.log("reset dialog shown:", hasDialog); await shot("1_start");
   if (hasDialog) console.log("click Reset and play:", await clickText("Reset and play"));
   let done = false, stopped = false;

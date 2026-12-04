@@ -1,5 +1,5 @@
 // Author:    mikomeller, rhaveen-sa
-// Version:   0.1.3
+// Version:   0.1.4
 // Filename:  llm-provider.js
 // Pathname:  src/llm-provider.js
 // Purpose:   Bring-your-own model provider (incl. Affinidi TrustBoris LLM Gateway): preset registry, in-memory key store, Chat Completions tool loop
@@ -86,6 +86,7 @@ export function publicState() {
       llmGatewayConfigured: config.providerId === "boris" && hasKey(),
       agentGatewayUrlConfigured: Boolean(process.env.BORIS_AGENT_URL),
       agentKeyConfigured: Boolean(process.env.BORIS_AGENT_KEY),
+      walletViaAgentGateway: process.env.WALLET_VIA_BORIS === "1",
       walletIdentityResolver: process.env.WALLET_IDENTITY_RESOLVER || "token",
     },
     mode: mode(),
