@@ -1,13 +1,13 @@
 // Author:    mikomeller
-// Version:   0.1.1
+// Version:   0.1.2
 // Filename:  wallet-client.js
 // Pathname:  src/wallet-client.js
-// Purpose:   Node client for the Family Wallet MCP: one stdio server process per member (signed token), callWallet(memberId, tool, args), resetDemoWallet()
+// Purpose:   Node client for the Family Wallet MCP: one stdio process per member, or (WALLET_VIA_BORIS=1) MCP over HTTP through the TrustBoris Agent Gateway; callWallet(memberId, tool, args), resetDemoWallet()
 import { execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -16,6 +16,24 @@ const secret = process.env.WALLET_TOKEN_SECRET || randomBytes(32).toString("hex"
 const baseEnv = { ...process.env, PYTHONPATH: path.join(root, "src"), WALLET_TOKEN_SECRET: secret };
 delete baseEnv.WALLET_MEMBER_TOKEN;
 const uvBin = process.env.UV_BIN || "uv";
+
+// Gateway mode (opt-in): every wallet call goes over MCP/HTTP through the TrustBoris Agent Gateway, which refuses
+// callers without the project key. The member stays the signed token, sent in the request _meta. Fail closed:
+// when the gateway fails there is no direct fallback.
+export const MEMBER_TOKEN_META_KEY = "family-shopper/member-token";
+export const viaGateway = () => process.env.WALLET_VIA_BORIS === "1";
+
+export function gatewayTarget(env = process.env) {
+  const agentUrl = String(env.BORIS_AGENT_URL || "").trim().replace(/\/+$/, "");
+  const url = String(env.WALLET_MCP_URL || "").trim() || (agentUrl ? `${agentUrl}${env.BORIS_AGENT_MCP_PATH ?? ""}` : "");
+  if (!url) throw new Error("WALLET_VIA_BORIS=1 needs BORIS_AGENT_URL (run boris env pull) or WALLET_MCP_URL.");
+  if (!env.WALLET_TOKEN_SECRET) throw new Error("WALLET_VIA_BORIS=1 needs WALLET_TOKEN_SECRET, the same value the HTTP wallet uses.");
+  const target = new URL(url);
+  const headers = {};
+  // The project key is sent only to the Boris agent host itself, never to another URL.
+  if (agentUrl && env.BORIS_AGENT_KEY && target.origin === new URL(agentUrl).origin) headers[env.BORIS_AGENT_HEADER || "x-boris-api-key"] = env.BORIS_AGENT_KEY;
+  return { url: target, headers };
+}
 
 let tokens = null;
 const clients = new Map();
@@ -30,9 +48,23 @@ function loadTokens() {
 
 export function walletMemberIds() { return Object.keys(loadTokens()); }
 
+function gatewayClient() {
+  if (!clients.has("gateway")) {
+    clients.set("gateway", (async () => {
+      const { url, headers } = gatewayTarget();
+      const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers } });
+      const client = new Client({ name: "family-shopper-ui", version: "0.1.0" });
+      await client.connect(transport);
+      return client;
+    })().catch((error) => { clients.delete("gateway"); throw new Error(`TrustBoris Agent Gateway unreachable: ${error.message}`); }));
+  }
+  return clients.get("gateway");
+}
+
 async function clientFor(memberId) {
   const token = loadTokens()[memberId];
   if (!token) throw new Error(`Unknown wallet member: ${memberId}`);
+  if (viaGateway()) return gatewayClient();
   if (!clients.has(memberId)) {
     clients.set(memberId, (async () => {
       const transport = new StdioClientTransport({
@@ -64,7 +96,15 @@ export async function callWallet(memberId, toolName, args = {}) {
 
 async function callWalletNow(memberId, toolName, args) {
   const client = await clientFor(memberId);
-  const result = await client.callTool({ name: toolName, arguments: args });
+  const request = { name: toolName, arguments: args };
+  if (viaGateway()) request._meta = { [MEMBER_TOKEN_META_KEY]: loadTokens()[memberId] };
+  let result;
+  try { result = await client.callTool(request); }
+  catch (error) {
+    if (!viaGateway()) throw error;
+    clients.delete("gateway"); // reconnect on the next call; never fall back to a direct wallet
+    throw new Error(`TrustBoris Agent Gateway call failed: ${error.message}`);
+  }
   if (result.structuredContent) return result.structuredContent;
   const text = (result.content || []).find((part) => part.type === "text")?.text;
   try { return JSON.parse(text); } catch { return { ok: false, error_code: "tool_error", reason: text || "Wallet tool failed." }; }

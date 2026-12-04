@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.4
+// Version:   0.1.5
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -10,7 +10,7 @@ import express from "express";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { callWallet, resetDemoWallet, walletMemberIds } from "./wallet-client.js";
+import { callWallet, resetDemoWallet, viaGateway, walletMemberIds } from "./wallet-client.js";
 import { offlineReply } from "./offline-agent.js";
 import * as llm from "./llm-provider.js";
 import { connectMockTools, mockCatalogueCall } from "./mock-catalogue.js";
@@ -413,7 +413,7 @@ app.post("/api/family/request-approval", async (request, response) => {
 });
 
 app.get("/api/idealo/status", async (_request, response) => {
-  try { response.json({ ...(await getIdealoAuthStatus()), mode: llm.mode(), catalogue: (await usingMock()) ? "mock" : "live" }); }
+  try { response.json({ ...(await getIdealoAuthStatus()), mode: llm.mode(), catalogue: (await usingMock()) ? "mock" : "live", walletVia: viaGateway() ? "boris-agent-gateway" : "direct" }); }
   catch (error) { response.status(500).json({ error: error.message }); }
 });
 

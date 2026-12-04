@@ -1,13 +1,17 @@
 %% Author:    rhaveen-sa
-%% Version:   0.1.0
+%% Version:   0.1.1
 %% Filename:  boris_gateway_config.mmd
 %% Pathname:  doc/diagrams/boris_gateway_config.mmd
-%% Purpose:   How Family Shopper connects to the Affinidi TrustBoris LLM Gateway via boris env pull or the Model provider dialog
+%% Purpose:   How Family Shopper connects to the Affinidi TrustBoris LLM Gateway and Agent Gateway (boris env pull, tunnel, fail closed)
 flowchart TD
   P[Parent] -->|1. Sign in with email code| TB[trustboris.ai]
   TB -->|2a. CLI: boris login && boris env pull| ENV[.env mode 0600, git-ignored<br/>OPENAI_BASE_URL, OPENAI_API_KEY,<br/>BORIS_AGENT_URL, BORIS_AGENT_HEADER, BORIS_AGENT_KEY]
   TB -->|2b. UI: Model provider dialog| UI[web/shopper-app.jsx<br/>Affinidi TrustBoris preset + sign-up link]
   ENV --> LLM[src/llm-provider.js<br/>auto-detects boris preset<br/>in-memory key store]
   UI -->|POST /api/llm, parent only| LLM
-  LLM -->|POST /chat/completions<br/>Bearer key| GW[TrustBoris LLM Gateway<br/>agent-stream-.../models/slug/v1]
-  GW -->|tool calls| W[Family Wallet MCP + idealo MCP]
+  LLM -->|POST /chat/completions<br/>x-boris-api-key| GW[TrustBoris LLM Gateway<br/>agent-stream-.../models/slug/v1]
+  ENV --> WC[src/wallet-client.js]
+  WC -->|BORIS_AGENT_URL set:<br/>MCP over HTTP, x-boris-api-key,<br/>signed member token in _meta| AG[TrustBoris Agent Gateway<br/>agent-gateway-.../agents/slug<br/>Secure My Agent: refuses calls without the key]
+  AG -->|boris tunnel PORT<br/>owner confirms| W[Family Wallet MCP<br/>WALLET_TRANSPORT=streamable-http<br/>127.0.0.1 only, checks the member token]
+  WC -.->|BORIS_AGENT_URL not set:<br/>one stdio process per member| W
+  WC -->|gateway error: fail closed,<br/>no direct fallback| ERR[error shown in the app]

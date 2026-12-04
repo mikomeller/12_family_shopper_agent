@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.12
+Version:   0.1.14
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -198,3 +198,45 @@ Diagram: [`doc/diagrams/boris_gateway_config.mmd`](../diagrams/boris_gateway_con
 - [x] Add TrustBoris sign-up link, CLI copy action and API key form support in `web/shopper-app.jsx` and `web/styles.css`
 - [x] Document TrustBoris env vars in `.env.example`, `README.md`, `doc/runbooks/boris_agent_setup.md` and `doc/handover/HANDOVER.md`
 - [x] Add TrustBoris provider checks to `scripts/ui_wallet_smoke.mjs` and run pytest, ruff, vite build and smoke tests (ruff clean, pytest 239 passed / 16 skipped, demo 5/5, vite build ok, budget check 10/10, ui_wallet_smoke 77/77)
+
+## Task 10 — TrustBoris Agent Gateway live for the wallet tools (2026-12-04, rhaveen-sa)
+Owner asked: plan, Kanban card and build. Goal: the demo calls the Family Wallet MCP through the TrustBoris Agent Gateway, not directly.
+
+What we know (read-only checks, 2026-12-04):
+- `boris status`: project agent `protocol = mcp`, `source = builtin`, no URL. Features on: "Secure My Agent" (caller authentication) and "Secure My LLM". 23 feature bundles exist; we have not read which of them give tool gating, screening, throttle or cache.
+- `boris tunnel <port>` exposes a local HTTP port as the project's agent. A person must confirm it. It runs as a background service and works only while this Mac is on.
+- `.env` has `BORIS_AGENT_URL` (`https://agent-gateway-01.../agents/calm-aspen-4952`), `BORIS_AGENT_HEADER` (`x-boris-api-key`) and `BORIS_AGENT_KEY`.
+- Python `mcp` 2.3.0 supports `streamable-http`; the Node client has `StreamableHTTPClientTransport`.
+- There is no hosted app online. Only the pitch deck is on GitHub Pages. "Online" here means: the local app, reached through the tunnel.
+
+```mermaid
+flowchart LR
+  UI[Browser<br/>localhost:6274] --> S[src/server.js]
+  S -->|LLM calls, x-boris-api-key| LG[TrustBoris LLM Gateway]
+  S -->|wallet tool calls, MCP over HTTP<br/>x-boris-api-key + member token in _meta| AG[TrustBoris Agent Gateway<br/>/agents/calm-aspen-4952]
+  AG -->|boris tunnel| T[local tunnel service]
+  T --> W[Family Wallet MCP<br/>streamable-http on 127.0.0.1 only]
+  W --> DB[(data/wallet.sqlite)]
+  S -.->|BORIS_AGENT_URL not set: stdio, as today| W
+```
+
+Rules for this task:
+- Fail closed: when `BORIS_AGENT_URL` is set and the gateway fails, the app shows an error. It does not fall back to direct calls without saying so.
+- Identity: the project key is one caller for Boris. The member (parent, teen, child) still comes from the signed member token, which the wallet checks. `WALLET_IDENTITY_RESOLVER=boris` stays off until we prove that the gateway overwrites or strips an identity `_meta` that the client sends. Without that proof, anyone with the key could act as the parent.
+- Per-role tool gating at Boris is only possible if Boris can issue one caller credential per role. If it cannot, the wallet stays the only per-role gate and the UI says so.
+- The tunnel and every `boris apply` wait for the owner's yes. I show the plan output first.
+
+Steps:
+- [x] 0. Kanban: story #82 under epic #29, linked to #4 and #9 (owner first runs `gh auth refresh -s project` so `scripts/board.py` can move it)
+- [ ] 1. Spike (time box 1 hour, read-only): read the feature catalog (`describe_feature` for the 23 bundles). Note which give tool gating, screening, throttle, cache, and whether per-role caller credentials exist. Write the result in `doc/runbooks/boris_agent_setup.md`.
+- [x] 2. Diagram: update `doc/diagrams/boris_gateway_config.mmd` (it still says "Bearer key") with the flow above.
+- [x] 3. Wallet HTTP mode: `WALLET_TRANSPORT=streamable-http` binds to 127.0.0.1 only; stdio stays the default. The member token comes from the request `_meta` (signed, checked as today) instead of an env variable. pytest for: valid token, missing token, forged token, a teen token calling `set_budget`.
+- [x] 4. Node client: `src/wallet-client.js` uses `StreamableHTTPClientTransport` to `BORIS_AGENT_URL` with the `x-boris-api-key` header when the URL is set; stdio otherwise. Fail closed. `/api/llm` state shows which path is active.
+- [x] 1b. Local proof done 2026-12-04: pytest 249 passed / 16 skipped, ruff clean, `ui_wallet_smoke.mjs` 77/77 on stdio and 77/77 over HTTP (214 MCP calls), no or forged token refused, stopped wallet gives an error and no direct fallback. Opt-in is `WALLET_VIA_BORIS=1`.
+- [x] 5. Owner step: start the wallet in HTTP mode, then `boris tunnel <port>`. I show what `boris plan` / `boris tunnel` says first; the owner says yes.
+- [x] 6. Proof: `story_replay.mjs` twice (covers "Play again"), `ui_wallet_smoke.mjs`, pytest, ruff, one real-model run as teen and child, one call without the key that the gateway must refuse, and the "Calls admitted" counter in `boris status` going up.
+- [x] 7. Text: change "the gateway steps are simulated" (`web/shopper-app.jsx:465`), the README status line and the handover only for what step 6 proved.
+- Results 2026-12-04: through the real gateway `ui_wallet_smoke.mjs` 77/77, story replay finished 4 times (two with "Play again"), real-model chat as child and teen, no-key calls refused by gateway and tunnel, `boris status` protected_requests 0 -> 7. `story_replay.mjs` now waits up to 10 s for the reset dialog (it waited 1.5 s; the gateway is slower).
+- [ ] 1. (open) Feature catalog spike: needs Boris's MCP `describe_feature` / readouts tools, not available in the CLI.
+- [ ] 8. PR with the `automerge` label, linked to #82.
+- [ ] 9. Always-on: plan a Nebius VM (wallet + app containers, HTTPS, Boris `direct` agent with an auth header). The tunnel needs this Mac.
