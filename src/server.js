@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.5
+// Version:   0.1.7
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -14,6 +14,7 @@ import { callWallet, resetDemoWallet, viaGateway, walletMemberIds } from "./wall
 import { offlineReply } from "./offline-agent.js";
 import * as llm from "./llm-provider.js";
 import { connectMockTools, mockCatalogueCall } from "./mock-catalogue.js";
+import { isPublicDemo, publicGuard, publicLlmView, securityHeaders } from "./public-guard.js";
 import { beginIdealoConnection, connectIdealoTools, finishIdealoAuthorization, getIdealoAuthStatus, resetIdealoConnection } from "./idealo-oauth.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,7 +23,19 @@ const app = express();
 const offlineMode = () => llm.mode() === "offline-mock";
 // Catalogue: the live idealo MCP only when its OAuth is connected; otherwise the idealo mock (also for a live LLM).
 const usingMock = async () => offlineMode() || !(await getIdealoAuthStatus()).connected;
+// Public demo: strict routing, so /API/LLM or /api/llm/ never reach a route (second layer behind the guard's path
+// normalisation). Must be set before the first app.use, because Express creates its router then.
+if (isPublicDemo()) { app.set("case sensitive routing", true); app.set("strict routing", true); }
 app.use(express.json({ limit: "64kb" }));
+// Public demo (PUBLIC_DEMO=1): shared settings are locked and requests are limited per visitor and per day.
+// TRUST_PROXY: the number of reverse proxies in front of the app, so request.ip is the visitor's address.
+const trustProxy = String(process.env.TRUST_PROXY || "").trim();
+if (trustProxy) app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+if (isPublicDemo()) {
+  app.disable("x-powered-by");
+  app.use(securityHeaders);
+  app.use(publicGuard());
+}
 
 // Demo sign-in: accounts are simulated; in production the caller identity comes from TrustBoris.
 // The browser sends the signed-in member in header X-Family-Member; the server treats it as the caller for every
@@ -166,7 +179,7 @@ async function walletMembers(callerId) {
 const purchaseTool = {
   type: "function",
   name: "record_mock_purchase",
-  description: "Record a pretend purchase in the local family demo budget. Never places a real order. Call only when the user explicitly asks to record a mock purchase and the member, chosen product, and price are clear.",
+  description: "Record an order in the family wallet after the budget check. There is no payment step. Call only when the user explicitly asks to order or buy and the member, chosen product, and price are clear.",
   strict: true,
   parameters: {
     type: "object",
@@ -444,7 +457,7 @@ app.get("/oauth/callback", async (request, response) => {
   }
 });
 
-app.get("/api/llm", (_request, response) => response.json(llm.publicState()));
+app.get("/api/llm", (_request, response) => response.json(isPublicDemo() ? publicLlmView(llm.publicState()) : llm.publicState()));
 app.post("/api/llm", (request, response) => {
   if (request.member !== "parent") return response.status(403).json({ error: "Only a parent may change the model provider." });
   const { providerId, baseUrl, model, apiKey } = request.body || {};
@@ -476,6 +489,13 @@ app.post("/api/chat", async (request, response) => {
     response.status(502).json({ error: error.message || "The shopper could not connect to its services." });
   }
 });
+
+// SERVE_DIST=1: serve the built UI (npm run build) from this server, so no Vite dev server faces the internet.
+if (process.env.SERVE_DIST === "1") {
+  const dist = path.join(root, "dist");
+  app.use(express.static(dist, { index: "index.html", maxAge: "1h" }));
+  app.get(/^\/(?!api\/|oauth\/).*/, (_request, response) => response.sendFile(path.join(dist, "index.html")));
+}
 
 const port = Number(process.env.PORT || 3001);
 const host = process.env.HOST || "127.0.0.1";

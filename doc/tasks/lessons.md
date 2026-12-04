@@ -74,3 +74,23 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   *Rule:* when a builder ends without a report, treat its edits as unreviewed code: read the diff's size, run the build and the gates, verify the behaviour yourself (here: a browser-driven replay), and say so in the pull request.
 - **2026-11-27 — Screenshots cannot prove a click path** (dialogs, confirmations).
   *Rule:* for flows that need clicks, drive a real headless browser (`scripts/story_replay.mjs`) instead of inferring from the code.
+- **2026-12-04 — The public guard matched exact paths, Express did not.** `POST /API/LLM` and `DELETE /api/llm/key/` passed the
+  lock and changed the model settings (found by the advisor review, confirmed live, fixed before any release).
+  *Rule:* a path-based security check compares a normalised path (decoded, lower case, no trailing or double slashes) and the
+  app routes strictly; test case, slash and percent-encoded variants against the running server, not only the middleware.
+- **2026-12-04 — Express settings after the first `app.use` had no effect.** Strict routing was set too late.
+  *Rule:* set router options right after `express()`, before any middleware, and prove them with a live request.
+- **2026-12-04 — compose replaced `$WALLET_DB` inside a command with an empty value.**
+  *Rule:* write `$$VAR` for variables the container shell must expand; run `docker compose config` and read its warnings.
+- **2026-12-04 — A test hit another program on port 8080** (a local `llama-server`) and the answers looked like app bugs.
+  *Rule:* check `lsof -iTCP:<port> -sTCP:LISTEN` before a local test on a fixed port.
+- **2026-12-04 — A kill command matched its own shell** (`ps | grep "node src/server.js" | xargs kill`).
+  *Rule:* stop a test server by its port (`kill $(lsof -tiTCP:<port> -sTCP:LISTEN)`), not by a command-line search.
+- **2026-12-04 — The story replay waited a fixed 1.5 s** and missed the reset dialog once the gateway made calls slower.
+  *Rule:* UI drivers poll for the expected state with a time limit instead of a fixed sleep.
+- **2026-12-04 — The image built, but the wallet could not start:** the uv cache from the build belonged to root.
+  *Rule:* run every new image as its runtime user before calling it done; give the runtime user its own cache directory.
+- **2026-12-04 — `ports: "8090:8080"` bound the app on all interfaces of the Mac.**
+  *Rule:* publish ports on 127.0.0.1 by default; open them wider only by an explicit setting.
+- **2026-12-04 — A tunnel connection code works once.** The container's tunnel failed because the Mac tunnel had used the code.
+  *Rule:* moving a Boris tunnel to another machine needs `--new-code` and a person's confirmation on trustboris.ai.

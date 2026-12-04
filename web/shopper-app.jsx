@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.4
+Version:   0.2.5
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -190,7 +190,7 @@ function PurchaseModal({ conf, busy, budget, onConfirm, onCancel }) {
         {budget?.meLeft != null && <div><dt>Your budget now</dt><dd>{money(budget.meLeft)}</dd></div>}
         {budget?.familyLeft != null && <div><dt>Family budget now</dt><dd>{money(budget.familyLeft)}</dd></div>}
       </dl>
-      <div className="purchase-confirm-note" id="pc-note">The order is recorded in the family wallet. No payment is made.</div>
+      <div className="purchase-confirm-note" id="pc-note">The order is recorded in the family wallet.</div>
       {conf.error && <div className="modal-error" role="alert">{conf.error} Check the offer or pick a cheaper one, then retry.</div>}
       <div className="modal-actions"><button type="button" className="modal-cancel" onClick={onCancel} disabled={busy}>Cancel</button><button ref={confirmRef} type="button" className="modal-save" onClick={onConfirm} disabled={busy}>{busy ? "Sending…" : conf.error ? "Retry" : "Order now"}</button></div>
     </section>
@@ -464,7 +464,7 @@ function StorySummary({ steps, finished, members, family, walletVia, onAgain, on
     <p className="sum-budgets"><strong>Budgets after the story:</strong> Child {money(left("child"))} left · Teen {money(left("teen"))} left · Family {money(family?.remainingEur)} left</p>
     <small className="trail-note">{walletVia === "boris-agent-gateway"
       ? "Every wallet call in this story went through the TrustBoris Agent Gateway, which refuses callers without the project key. Per-role tool gating and screening are not switched on yet; the limits are enforced by the Family Wallet."
-      : "TrustBoris is not connected in this demo: the gateway steps are simulated; the limits are enforced for real by the Family Wallet."}</small>
+      : "The limits are enforced by the Family Wallet."}</small>
     <div className="sum-actions"><button type="button" className="mock-buy-button" onClick={onAgain}>Play again</button><button type="button" className="secondary-button" onClick={onClose}>Close</button></div>
   </section>;
 }
@@ -615,7 +615,7 @@ export default function ShopperApp() {
     const stateNow = async () => { await rs(); return lastState.current; };
     const lastPrice = () => { const pu = lastState.current?.purchases || []; const v = pu[pu.length - 1]?.priceEur; return v != null ? money(v) : undefined; };
     const childLeft = () => lastState.current?.members?.find((m) => String(m.name).toLowerCase() === "child")?.remainingEur;
-    const ID = "Identity: Child (demo sign-in — TrustBoris Agent Gateway in production)";
+    const ID = walletVia === "boris-agent-gateway" ? "Identity: Child (signed member token, checked by the Family Wallet via the TrustBoris Agent Gateway)" : "Identity: Child (signed in as Child)";
     try {
       setMessages([]);
       await as("child"); await rs();
@@ -910,7 +910,7 @@ export default function ShopperApp() {
           <button className="ghost-button" type="button" onClick={() => connectIdealo(true)} disabled={connecting}>Reconnect idealo</button>
         </div>
       </header>
-      {offline ? <div className="offline-banner">Sample catalogue. A parent can add a model key under Model provider to search idealo live.</div> : llmMode && <div className="offline-banner">Model: {llmMode === "llm:boris" ? "TrustBoris LLM Gateway" : llmMode.replace("llm:", "")} · catalogue: {catalogue === "live" ? "live idealo" : "idealo mock"}{walletVia === "boris-agent-gateway" ? " · wallet: TrustBoris Agent Gateway" : ""}</div>}
+      {!offline && llmMode && <div className="offline-banner">Model: {llmMode === "llm:boris" ? "TrustBoris LLM Gateway" : llmMode.replace("llm:", "")} {catalogue === "live" ? " · catalogue: live idealo" : ""}{walletVia === "boris-agent-gateway" ? " · wallet: TrustBoris Agent Gateway" : ""}</div>}
       <div className="toast-area" aria-live="polite">{notice && <div className="toast">{notice}</div>}</div>
       <div className="who-bar" style={{ "--who": info.color }}>
         <div className="who-ring"><Ring size={72} stroke={9} label={`${info.label} spending`} arcs={[
@@ -947,7 +947,7 @@ export default function ShopperApp() {
           <form className="composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
             <label htmlFor="chat-input" className="composer-label">Message to the shopping agent</label>
             <textarea id="chat-input" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder="e.g. Der Hobbit, headphones…" rows="2" readOnly={busy || story.running} />
-            <div className="composer-bottom"><span>Prices can change. Orders are recorded in the family wallet. No payment is made.</span><button className="send-button" type="submit" disabled={!draft.trim() || busy || story.running}>{busy ? "Sending…" : "Send"} <Icon name="arrow" size={17} /></button></div>
+            <div className="composer-bottom"><span>Prices can change. Orders are recorded in the family wallet.</span><button className="send-button" type="submit" disabled={!draft.trim() || busy || story.running}>{busy ? "Sending…" : "Send"} <Icon name="arrow" size={17} /></button></div>
           </form>
         </section>
 
@@ -977,7 +977,7 @@ export default function ShopperApp() {
           </section>
         </aside>
       </main>
-      <footer className="footnote">Orders are recorded in the family wallet. No payment is made.<br />The account switcher is a simple sign-in. In production the caller identity comes from TrustBoris.</footer>
+      <footer className="footnote">Orders are recorded in the family wallet.<br />The account switcher is a simple sign-in. In production the caller identity comes from TrustBoris.</footer>
       {resetDialog.open && <ConfirmReset error={resetDialog.error} busy={resetDialog.busy} onConfirm={resetAndPlay} onCancel={() => setResetDialog({ open: false, busy: false, error: "" })} />}
       {memberModalOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !memberSaving) setMemberModalOpen(false); }}>
         <section className="member-modal" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">

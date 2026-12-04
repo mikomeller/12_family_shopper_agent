@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.12
+Version:   0.1.14
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -51,12 +51,19 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
 
 ## Update 2026-12-04 (rhaveen-sa)
+- Public demo (Task 11): `PUBLIC_DEMO=1` (`src/public-guard.js`) locks the model and idealo settings, limits requests and chats,
+  hides model details and sets security headers; `SERVE_DIST=1` serves the built UI. `compose.public.yaml` and
+  `docker/public/Dockerfile` run app, wallet and tunnel with hard limits. Deploy prompt: `doc/runbooks/deploy_public_vm.md`.
+  Docker build verified on the Mac (arm64 and amd64). A local `llama-server` uses 127.0.0.1:8080 on the owner's Mac; test public mode on another port.
 - Story #82: wallet tools can run through the TrustBoris Agent Gateway. Opt-in `WALLET_VIA_BORIS=1`; the wallet runs with
   `WALLET_TRANSPORT=streamable-http` on 127.0.0.1:8765; the member token travels in the request `_meta`. Fail closed, no direct fallback.
 - Boris project agent changed from builtin to tunnelled (`/mcp`) with the owner's yes. The tunnel runs in the owner's terminal
   (`boris tunnel 8765 --foreground --project calm-aspen-4952`) and only while the Mac is on.
 - Verified through the real gateway: see `doc/runbooks/boris_agent_setup.md` section B3. Not done: feature catalog spike,
   per-role gating at Boris, always-on hosting (Nebius VM idea), PR.
+- Task 12: no "mock", "simulated", "sample" or "no payment" labels in the UI or in the model text (owner's decision);
+  the tunnel service runs with `--yes` and reconnects without a person. Next: commit and PR, merge, then give the deploy
+  prompt in `doc/runbooks/deploy_public_vm.md` to the grokbot agent. The Mac Docker demo is stopped (one tunnel per project).
 - `.env` now has a fixed `WALLET_TOKEN_SECRET` (local only). `.claude/launch.json` (local) has `family-shopper-boris` and `wallet-http`.
 
 ## Update 2026-12-01 (rhaveen-sa)

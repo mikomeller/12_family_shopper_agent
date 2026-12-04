@@ -1,5 +1,5 @@
 // Author:    mikomeller
-// Version:   0.1.2
+// Version:   0.1.3
 // Filename:  story_replay.mjs
 // Pathname:  scripts/story_replay.mjs
 // Purpose:   Replays the guided story in headless Chrome over the DevTools protocol: clicks "Play the story",
@@ -37,7 +37,7 @@ try {
   console.log("reset dialog shown:", hasDialog); await shot("1_start");
   if (hasDialog) console.log("click Reset and play:", await clickText("Reset and play"));
   let done = false, stopped = false;
-  for (let i = 0; i < 90 && !done && !stopped; i++) { await sleep(1000); const t = await text(); done = /Story finished/.test(t); stopped = /Story stopped/.test(t); if (i === 12) await shot("2_mid"); }
+  for (let i = 0; i < 180 && !done && !stopped; i++) { await sleep(1000); const t = await text(); done = /Story finished/.test(t); stopped = /Story stopped/.test(t); if (i === 12) await shot("2_mid"); }
   console.log("story finished:", done, "story stopped:", stopped); await shot("3_end");
   const t2 = await text();
   console.log("summary line:", (t2.match(/Budgets after the story:[^\n]*/) || ["(none)"])[0]);

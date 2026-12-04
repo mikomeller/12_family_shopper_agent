@@ -1,0 +1,88 @@
+# Author:    rhaveen-sa
+# Version:   0.1.3
+# Filename:  compose.public.yaml
+# Pathname:  compose.public.yaml
+# Purpose:   Always-on public demo on one small VM: app (public, port 8080), wallet (loopback only) and the TrustBoris
+#            tunnel. Hard limits on memory, CPU, processes and log size. Runbook: doc/runbooks/deploy_public_vm.md
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "2" }   # at most 10 MB of logs per service
+
+services:
+  wallet:
+    <<: *hardening
+    build: { context: ., dockerfile: docker/public/Dockerfile }
+    image: family-shopper-public:local
+    env_file: [.env]
+    environment:
+      WALLET_DB: /data/wallet.sqlite
+      WALLET_IDENTITY_RESOLVER: token
+      WALLET_TRANSPORT: streamable-http
+      WALLET_HTTP_PORT: "8765"
+    # Seeds the demo wallet on first start, then serves MCP on 127.0.0.1:8765 inside this network namespace only.
+    command: ["sh", "-c", "[ -f \"$$WALLET_DB\" ] || uv run python scripts/seed_wallet.py; exec uv run python -m family_shopper.wallet.server"]
+    volumes: [wallet-data:/data]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+
+  tunnel:
+    <<: *hardening
+    build: { context: docker/boris }
+    # Shares the wallet's network, so 127.0.0.1:8765 is the wallet. The wallet port is never published.
+    network_mode: "service:wallet"
+    depends_on:
+      wallet: { condition: service_healthy }
+    # --yes (owner's decision, 2026-12-04): restarts reconnect without a person, so the demo stays up after a reboot.
+    # Every caller still needs the project key; the wallet still checks each member token.
+    command: ["boris", "tunnel", "8765", "--foreground", "--yes", "--project", "${BORIS_PROJECT:-calm-aspen-4952}"]
+    stdin_open: true   # only the first sign-in (boris login --device) and a new connection code need a person
+    tty: true
+    volumes: [boris-home:/home/boris]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 32
+
+  app:
+    <<: *hardening
+    image: family-shopper-public:local
+    depends_on:
+      wallet: { condition: service_healthy }
+    env_file: [.env]
+    environment:
+      # Pinned here so a copied .env cannot switch the protections off (environment wins over env_file).
+      PUBLIC_DEMO: "1"
+      SERVE_DIST: "1"
+      HOST: 0.0.0.0
+      PORT: "8080"
+      WALLET_DB: /data/wallet.sqlite
+      NODE_ENV: production
+      WALLET_VIA_BORIS: "1"
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
+      APP_ORIGINS: "${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN to the public https URL of the app}"
+    # Default: this machine only. Set APP_BIND=0.0.0.0 only when the VM's own proxy must reach the app from outside.
+    ports: ["${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"]
+    volumes: [wallet-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+
+volumes:
+  wallet-data:
+  boris-home:
