@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.14
+Version:   0.1.16
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -240,3 +240,45 @@ Steps:
 - [ ] 1. (open) Feature catalog spike: needs Boris's MCP `describe_feature` / readouts tools, not available in the CLI.
 - [ ] 8. PR with the `automerge` label, linked to #82.
 - [ ] 9. Always-on: plan a Nebius VM (wallet + app containers, HTTPS, Boris `direct` agent with an auth header). The tunnel needs this Mac.
+
+## Task 11 — Always-on public demo on the owner's grokbot VM, safe and small (2026-12-04, rhaveen-sa)
+Owner asked: run the demo on an always-on grokbot VM instead of the Mac, safe against abuse, small memory and disk.
+The owner gives a prompt to the grokbot agent, which deploys it.
+
+```mermaid
+flowchart LR
+  V[Visitor browser] -->|public URL, port 8080| A[app container<br/>PUBLIC_DEMO=1: built UI, rate limits,<br/>model and idealo settings locked]
+  A -->|model calls| LG[TrustBoris LLM Gateway]
+  A -->|wallet calls + project key| AG[TrustBoris Agent Gateway]
+  AG --> T[tunnel container<br/>boris tunnel --foreground]
+  T -->|127.0.0.1:8765, shared network| W[wallet container<br/>streamable-http, loopback only]
+  A --- D[(volume: wallet.sqlite)]
+  W --- D
+```
+
+- [x] `PUBLIC_DEMO=1` in `src/server.js`: lock `POST /api/llm`, `DELETE /api/llm/key`, idealo connect, reconnect and OAuth callback (403); limit requests per IP per minute, chat per IP per hour and chat per day for all visitors; serve the built UI (`dist`) instead of the Vite dev server
+- [x] Tests for the guard (locks, limits, memory cap of the limiter)
+- [x] `docker/public/Dockerfile` (built UI, production) and `compose.public.yaml` (app, wallet, tunnel; memory, CPU, process and log limits; one shared volume)
+- [x] Runbook `doc/runbooks/deploy_public_vm.md` with the prompt for the grokbot agent; secrets are entered on the VM, never in the prompt
+- [x] Proof: pytest, ruff, guard tests, smoke test in public mode locally; `docker compose -f compose.public.yaml config` (Docker build only if Docker Desktop runs)
+- Results 2026-12-04: public mode on port 8090 without Docker: locks 403, chat limit 429 at the 21st chat, request limit 429 at the 121st, `/.env` and source not served, model URL and key digits hidden, CSP and frame headers set, story replay twice; normal mode `ui_wallet_smoke.mjs` 77/77, guard checks 17/17, pytest 249 passed, ruff clean; secret scan of all git history: no key found; `docker compose config` valid (found and fixed `$WALLET_DB` interpolation). Not run: Docker build (engine off).
+- Open: the tunnel asks a person for "y" at its first start; whether it asks again after a VM restart is not known.
+
+## Task 12 — No demo labels in the UI, runbook for `--yes` (2026-12-04, rhaveen-sa)
+Owner's decision: visitors see no "mock", "simulated", "sample" or "no payment" labels. The product works with and without
+the TrustBoris add-on. Only labels go; no new text says that shops or payments are real.
+
+```mermaid
+flowchart LR
+  U[Visitor] --> UI[web UI: no demo labels]
+  UI --> S[server.js]
+  S --> M[model: skill + tool text without mock wording,<br/>still told: never claim payment or delivery]
+  S --> W[Family Wallet: enforces the limits]
+```
+
+- [x] UI `web/shopper-app.jsx`: remove "No payment is made" (confirm dialog, composer line, footer), "Sample catalogue" banner, "idealo mock" in the status line, "simulated" in the story summary (one line true in both modes: "The limits are enforced by the Family Wallet."), fix the story identity line for gateway mode
+- [x] Model text: `skills/family-shopper/SKILL.md`, tool description `server.js:182`, offline reply `offline-agent.js:145` ("sample catalogue"): neutral words; the model still never claims payment or delivery
+- [ ] Not done (owner chose labels only): rename `/api/family/mock-purchases`, `record_mock_purchase`, CSS `mock-buy-button` (visible only in DevTools; touches smoke test and evals)
+- [x] Runbook `deploy_public_vm.md` and `compose.public.yaml:49` comment: `--yes`, no manual "y" step; `--new-code` confirmation only on a new machine
+- [x] Proof: rebuild Docker app, check port 8090 and local Vite mode; `ui_wallet_smoke.mjs`, story replay, guard checks, pytest
+- Results 2026-12-04: served bundle has no "No payment", "Sample catalogue", "idealo mock", "simulated" or "pretend"; Docker image rebuilt, all services recreated, tunnel reconnected by itself ("Connected"); story replay through the gateway finished (3 cases correct; the replay wait was raised from 90 s to 180 s because the gateway is slower); guard checks 33/33; offline smoke test 51 PASS, 0 FAIL; pytest 249 passed, 16 skipped; ruff clean. Docker services stopped afterwards (`down`, volumes kept).
