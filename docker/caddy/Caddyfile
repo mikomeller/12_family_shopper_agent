@@ -1,0 +1,23 @@
+# Author:    rhaveen-sa
+# Version:   0.1.1
+# Filename:  Caddyfile
+# Pathname:  docker/caddy/Caddyfile
+# Purpose:   HTTPS in front of the public demo. Caddy gets a Let's Encrypt certificate for PUBLIC_HOST
+#            (for example 34-1-2-3.sslip.io) and forwards to the app container. Used by compose.public.yaml, profile https.
+{
+	admin off
+	servers {
+		protocols h1 h2   # no HTTP/3: only TCP 443 is open
+	}
+}
+
+{$PUBLIC_HOST} {
+	encode gzip
+	# Caddy replaces X-Forwarded-For with the real client address, so the app's per-IP limits cannot be spoofed.
+	reverse_proxy app:8080
+	header Strict-Transport-Security "max-age=31536000"
+	log {
+		output stdout
+		format console
+	}
+}

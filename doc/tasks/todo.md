@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.16
+Version:   0.1.17
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -282,3 +282,29 @@ flowchart LR
 - [x] Runbook `deploy_public_vm.md` and `compose.public.yaml:49` comment: `--yes`, no manual "y" step; `--new-code` confirmation only on a new machine
 - [x] Proof: rebuild Docker app, check port 8090 and local Vite mode; `ui_wallet_smoke.mjs`, story replay, guard checks, pytest
 - Results 2026-12-04: served bundle has no "No payment", "Sample catalogue", "idealo mock", "simulated" or "pretend"; Docker image rebuilt, all services recreated, tunnel reconnected by itself ("Connected"); story replay through the gateway finished (3 cases correct; the replay wait was raised from 90 s to 180 s because the gateway is slower); guard checks 33/33; offline smoke test 51 PASS, 0 FAIL; pytest 249 passed, 16 skipped; ruff clean. Docker services stopped afterwards (`down`, volumes kept).
+
+## Task 13 — Public demo on a Google Cloud e2-micro VM, fixed HTTPS link (2026-12-05, rhaveen-sa)
+Owner's decision: leave grokbot (sandbox, the quick-tunnel URL changed on every restart). Run the demo for at least a week
+on a free-tier Google Cloud e2-micro VM with a fixed link. Caddy gets a free Let's Encrypt certificate for
+`<ip with dashes>.sslip.io`. The `.env` goes from the Mac to the VM over SSH, never through a chat.
+
+```mermaid
+flowchart LR
+  V[Visitor browser] -->|https://IP.sslip.io, ports 80/443 only| C[caddy container<br/>Let's Encrypt, sets X-Forwarded-For]
+  C -->|app:8080, Docker network| A[app container<br/>PUBLIC_DEMO=1, port 8080 on 127.0.0.1 only]
+  A -->|model calls| LG[TrustBoris LLM Gateway]
+  A -->|wallet calls + project key| AG[TrustBoris Agent Gateway]
+  AG --> T[tunnel container]
+  T -->|127.0.0.1:8765| W[wallet container, loopback only]
+  M[Owner's Mac] -->|make_vm_env.py --ssh via gcloud| E[(.env on the VM, mode 600)]
+```
+
+- [ ] Compose: optional `caddy` service (profile `https`) with `docker/caddy/Caddyfile`; only it publishes 80/443; `app` stays on 127.0.0.1
+- [ ] `make_vm_env.py`: also write `PUBLIC_HOST` (host part of `--origin`) for Caddy; `--ssh` accepts a gcloud target
+- [ ] Local proof: `docker compose config`, Caddy with `localhost` (internal CA) proxies to the app, headers and locked routes unchanged
+- [ ] PR with the `automerge` label (also carries the `make_vm_env.py` fixes and runbook step 2)
+- [ ] OWNER: install gcloud, `gcloud auth login`, choose the project with billing
+- [ ] VM: e2-micro, US free-tier region, Debian 12, 30 GB standard disk, static IP, firewall tcp 80/443 only (no 8080, no 8765), 2 GB swap, Docker
+- [ ] Deploy: clone `main`, build, `.env` over SSH, OWNER: `boris login --device` and `--new-code` confirmation, `up -d` with profile `https`
+- [ ] Proof on the live link: page 200, locked routes 403, headers, `/api/idealo/status`, story replay
+- Risks: static IPv4 may cost about 3.65 USD/month (not verified for the free tier); 1 GB RAM (swap); TrustBoris credit 4.66 USD left; the new tunnel code disconnects grokbot's tunnel.
