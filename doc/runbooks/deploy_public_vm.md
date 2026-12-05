@@ -1,9 +1,9 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.3
+Version:   0.1.6
 Filename:  deploy_public_vm.md
 Pathname:  doc/runbooks/deploy_public_vm.md
-Purpose:   Run the public demo always-on on one small VM (e.g. a grokbot sandbox VM): safety model, prompt for the deploy agent, checks
+Purpose:   Run the public demo always-on on one small VM (Google Cloud e2-micro or a grokbot sandbox VM): safety model, prompt for the deploy agent, checks
 -->
 # Runbook: public demo on an always-on VM
 
@@ -44,7 +44,8 @@ URL that forwards to port 8080 on this VM. If one is missing, stop and tell me.
 
 1. git clone https://github.com/mikomeller/12_family_shopper_agent && cd 12_family_shopper_agent && git checkout main
 2. Create the file .env with mode 600 (touch .env && chmod 600 .env). Do not fill in values yourself.
-   OWNER: I paste the values into .env myself. Tell me when the file exists and wait for "done".
+   OWNER: tell me the public HTTPS URL of this VM, then wait. I send one message with a command that writes .env.
+   Run that command once in the repo folder. Never print, log or repeat .env or that message.
 3. docker compose -f compose.public.yaml build
 4. docker compose -f compose.public.yaml up -d wallet
 5. OWNER: sign in to TrustBoris inside the tunnel container. Run this in an interactive terminal, then wait:
@@ -69,8 +70,15 @@ URL that forwards to port 8080 on this VM. If one is missing, stop and tell me.
 Never publish port 8765, never mount /var/run/docker.sock, never set PUBLIC_DEMO=0, never print the contents of .env.
 ```
 
-## The .env on the VM (OWNER fills it in by hand)
-Names only; take the values from your Mac's `.env` (or run `boris env pull` again).
+## The .env on the VM (OWNER, one command on the Mac)
+In the repo folder on the Mac: `python3 scripts/make_vm_env.py --origin https://<public URL>`.
+It copies the TrustBoris values from the Mac `.env`, makes a new `WALLET_TOKEN_SECRET`, prints only variable names
+and puts one message on the clipboard. Paste it into the deploy agent's chat at step 2. The clipboard is cleared
+after 2 minutes. Accepted for a demo: the deploy agent and its provider can read the keys (see "Keys on a third-party VM").
+Other ways: `--terminal` (a command for a terminal on the VM) or `--ssh user@vm:<repo folder>`.
+- Add `--bind 0.0.0.0` only if the VM's proxy reaches the app over the network; `--trust-proxy 0` if no proxy.
+
+The file then holds these names:
 ```
 OPENAI_BASE_URL=        # TrustBoris LLM Gateway URL
 OPENAI_API_KEY=         # TrustBoris project key
@@ -89,6 +97,37 @@ Do not set `WALLET_DB`, `PUBLIC_DEMO` or `HOST` in this file; the image sets the
 ## Visible in the public repo (not secrets)
 The TrustBoris project slug (`calm-aspen-4952`) and the gateway host names appear in the docs. They are addresses, not keys:
 every call still needs the project key. To hide them, use a new Boris project for the release.
+
+## Google Cloud e2-micro with a fixed HTTPS link (Task 13)
+Free-tier VM (US regions only), Caddy with a Let's Encrypt certificate for `<IP with dashes>.sslip.io`. Only TCP 80
+and 443 are open; 8080 and 8765 stay closed. The `.env` goes from the Mac over SSH.
+
+On the Mac (OWNER signs in first: `gcloud auth login`, then `gcloud config set project <project id>`):
+```bash
+gcloud services enable compute.googleapis.com
+gcloud compute addresses create shopper-ip --region us-central1
+gcloud compute firewall-rules create shopper-web --allow tcp:80,tcp:443 --target-tags shopper-web
+gcloud compute instances create shopper --zone us-central1-a --machine-type e2-micro \
+  --image-family debian-12 --image-project debian-cloud --boot-disk-size 30GB --boot-disk-type pd-standard \
+  --address shopper-ip --tags shopper-web
+gcloud compute config-ssh   # adds the host shopper.us-central1-a.<project id> to ~/.ssh/config
+```
+On the VM (`ssh shopper.us-central1-a.<project id>`): 2 GB swap, Docker, then the clone (prompt steps 1, 3 and 4).
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker "$USER"
+```
+The `.env` from the Mac (IP with dashes, for example `34-1-2-3`):
+```bash
+python3 scripts/make_vm_env.py --origin https://<IP with dashes>.sslip.io --ssh shopper.us-central1-a.<project id>:12_family_shopper_agent
+```
+Then prompt steps 5 to 7, with `--profile https` on every `docker compose` command, and step 7 as
+`docker compose -f compose.public.yaml --profile https up -d tunnel app caddy`.
+
+Costs and limits: the e2-micro and 30 GB standard disk are in the free tier; the static IPv4 address may cost about
+3.65 USD per month (not verified). Delete with `gcloud compute instances delete shopper --zone us-central1-a` and
+`gcloud compute addresses delete shopper-ip --region us-central1`.
 
 ## Always-on tunnel
 The tunnel service runs `boris tunnel` with `--yes` (owner's decision, 2026-12-04). A restart, a crash or a VM reboot
