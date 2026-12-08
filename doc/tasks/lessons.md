@@ -119,3 +119,8 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
 - **2026-12-08 — The site screenshots were stretched on phones.** `figure img{width:100%}` with `height="913"` kept the height
   fixed while the width shrank (262x913 px on a phone). *Rule:* every responsive image with width/height attributes also gets
   `height:auto`; check each page at phone width and measure the image ratio before a site PR.
+- **2026-12-08 — The VM's idealo sign-in broke after I removed and restored it.** The VM app renews idealo tokens and saves
+  the new ones on its volume, so idealo cancels the old refresh token. My copy from the Mac was the old file, and idealo
+  answered 403. Also, `build app` did nothing: the app has no build step of its own and uses the image of the `wallet` service.
+  *Rule:* never restore an old token file; make a fresh sign-in on the Mac, stop that local server, then copy. To change the
+  app code on the VM run `build wallet` and recreate the app, then check the code inside the container.
