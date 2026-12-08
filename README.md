@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.17
+Version:   0.1.18
 Filename:  README.md
 Pathname:  README.md
 Purpose:   Overview, structure and first-time setup of 12_family_shopper_agent
@@ -11,8 +11,11 @@ Pocket money with guardrails. A shopping agent for the whole family: it searches
 Teen and child order on their own up to their monthly budget. Above it a parent steps in. Nobody spends more than the family allows.
 
 Built for the AI Agents Berlin hackathon, Affinidi TrustBoris challenge (27 Nov 2026).
-Pitch deck (live): https://mikomeller.github.io/12_family_shopper_agent/ (source [`pitch/pitch.html`](pitch/pitch.html)) · 2 minute script: [`pitch/pitch_script_2min.md`](pitch/pitch_script_2min.md) ·
+Project site: https://mikomeller.github.io/12_family_shopper_agent/ · Pitch deck: https://mikomeller.github.io/12_family_shopper_agent/pitch.html (source [`pitch/pitch.html`](pitch/pitch.html)) · 2 minute script: [`pitch/pitch_script_2min.md`](pitch/pitch_script_2min.md) ·
 Website design: [`doc/design/website_design.md`](doc/design/website_design.md)
+
+![The app after the guided story: one order within the child's budget, two above a budget that a parent approved](pitch/site/img/demo_story_finished.png)
+*The guided story, finished: one order fits the child's budget; two go above a budget, the wallet refuses them, and a parent approves.*
 
 ## What it does
 | Who | What the agent does alone | Limit per month |
