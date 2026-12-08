@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.13
+// Version:   0.1.14
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -29,7 +29,9 @@ const offlineMode = () => llm.mode() === "offline-mock";
 // Saved tokens are checked by the server itself (throttled), so a VM without a browser can go live.
 // Public demo: every visitor shares the owner's idealo sign-in, so idealo calls are capped per day (connect counts as one).
 const IDEALO_LIMIT_MESSAGE = "The public demo reached its daily idealo limit; it uses the sample catalogue until tomorrow.";
-const idealoQuota = isPublicDemo() ? dailyQuota(Number(process.env.PUBLIC_IDEALO_CALLS_PER_DAY) || 300) : null;
+// Daily cap on idealo calls (owner, 2026-12-08: keep it low). The count is saved next to the idealo token file.
+const idealoCountFile = process.env.PUBLIC_IDEALO_COUNT_FILE || path.join(path.dirname(path.resolve(process.env.IDEALO_OAUTH_FILE || ".data/idealo-oauth.json")), "idealo-calls.json");
+const idealoQuota = isPublicDemo() ? dailyQuota(Number(process.env.PUBLIC_IDEALO_CALLS_PER_DAY) || 150, undefined, idealoCountFile) : null;
 async function connectIdealo() {
   if (!idealoQuota) return connectIdealoTools();
   if (!idealoQuota.take()) throw new Error(IDEALO_LIMIT_MESSAGE);

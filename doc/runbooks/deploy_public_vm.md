@@ -1,6 +1,6 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.10
+Version:   0.1.11
 Filename:  deploy_public_vm.md
 Pathname:  doc/runbooks/deploy_public_vm.md
 Purpose:   Run the public demo always-on on one small VM (Google Cloud e2-micro or a grokbot sandbox VM): safety model, prompt for the deploy agent, checks
@@ -91,7 +91,7 @@ TRUST_PROXY=1           # number of proxies in front of the app; 0 if none
 APP_BIND=0.0.0.0        # only if the VM's proxy reaches the app over the network; default 127.0.0.1
 APP_PORT=8080
 # optional: PUBLIC_CHAT_PER_HOUR=20  PUBLIC_CHAT_PER_DAY=300  PUBLIC_API_PER_MINUTE=120  PUBLIC_API_PER_DAY=20000
-#           PUBLIC_IDEALO_CALLS_PER_DAY=300
+#           PUBLIC_IDEALO_CALLS_PER_DAY=150
 ```
 Do not set `WALLET_DB`, `PUBLIC_DEMO` or `HOST` in this file; the image sets them.
 
@@ -155,9 +155,9 @@ then restart `app`. A new token file: repeat the Mac sign-in (see `doc/tasks/tod
 
 Risk (owner accepted, 2026-12-08): every visitor searches idealo with the owner's idealo account. The per-IP and daily
 limits of `src/public-guard.js` still apply.
-Daily cap (owner's decision, 2026-12-08): at most 300 idealo calls per UTC day in the public demo (`PUBLIC_IDEALO_CALLS_PER_DAY`,
+Daily cap (owner's decision, 2026-12-08, lowered the same day): at most 150 idealo calls per UTC day in the public demo (`PUBLIC_IDEALO_CALLS_PER_DAY`,
 `src/idealo-quota.js`; a connect counts as one call). Above it the VM uses the sample catalogue until the next day, so
-the idealo trial limit of 500 calls per day is never used up. The count is in memory; an app restart starts it again. If the refresh token expires, the VM falls back to the sample catalogue.
+the idealo trial limit of 500 calls per day is never used up. The count of the day is saved in `/idealo/idealo-calls.json` (next to the token), so an app restart keeps it. The idealo trial limit is per account and also counts calls from the Mac and from recordings. When idealo itself answers "Limit Exceeded", the app shows a calm note and uses the sample catalogue. If the refresh token expires, the VM falls back to the sample catalogue.
 Speed (2026-12-08): the chat caches idealo read calls for 10 minutes (`src/idealo-cache.js`; a cache hit takes no quota),
 runs the catalogue calls of one model round at the same time and shows 2 offer pages per product. The order check always
 asks idealo again. Where a slow answer spends its time:
