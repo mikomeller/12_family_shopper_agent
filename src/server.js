@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.7
+// Version:   0.1.8
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -16,6 +16,7 @@ import * as llm from "./llm-provider.js";
 import { connectMockTools, mockCatalogueCall } from "./mock-catalogue.js";
 import { isPublicDemo, publicGuard, publicLlmView, securityHeaders } from "./public-guard.js";
 import { beginIdealoConnection, connectIdealoTools, finishIdealoAuthorization, getIdealoAuthStatus, resetIdealoConnection } from "./idealo-oauth.js";
+import { liveOffersForModel, mcpCallTool, verifyLiveOffer } from "./idealo-price.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const skillPath = path.join(root, "skills", "family-shopper", "SKILL.md");
@@ -83,8 +84,10 @@ const unverified = () => fail(409, "Not recorded: the discount could not be veri
 // SERVER IS THE AUTHORITY: the client only names WHAT to buy (productRef, optionally productUrl). With the mock catalogue the
 // server fetches the offers itself, takes the price/shop/link/title from the chosen offer and the was-price from the
 // catalogue, and runs check_discount; a client priceEur must match to the cent, claimedWasEur is ignored.
-// Only the verdicts GENUINE and NOT_BEST_PRICE proceed. With the LIVE idealo catalogue the server cannot verify the price,
-// so purchases are refused (501) unless env ALLOW_UNVERIFIED_LIVE_PURCHASES=1 is set (then priceVerified:false).
+// Only the verdicts GENUINE and NOT_BEST_PRICE proceed. A live idealo productRef ("pr.") is checked against live idealo
+// (src/idealo-price.js): the server fetches the offers, finds the chosen offer by its offerKey and takes price + shipping;
+// a differing client price is refused (409). Any other productRef uses the mock catalogue, also while idealo is connected,
+// so the guided story keeps working.
 // The model tool record_mock_purchase uses this same function, so a model's priceEur/claimedWasEur are not trusted either.
 async function verifyOrder({ callerId, memberName, productName, priceEur, productUrl, productRef }) {
   const memberId = callerId;
@@ -94,8 +97,17 @@ async function verifyOrder({ callerId, memberName, productName, priceEur, produc
   if (priceEur !== undefined && priceEur !== null && clientCents === null) return fail(400, "The price must be a euro amount with at most 2 decimals, e.g. 12.99.");
   let order;
   let verdict = null;
-  let priceVerified = true;
-  if (await usingMock()) {
+  const priceVerified = true;
+  if (typeof productRef === "string" && productRef.startsWith("pr.")) {
+    if (offlineMode() || !(await getIdealoAuthStatus()).connected) return fail(503, "idealo is not connected, so this live offer cannot be checked. Nothing was recorded.");
+    let connection;
+    try { connection = await connectIdealoTools(); } catch { return fail(502, "idealo is not available right now. Nothing was recorded."); }
+    try {
+      const live = await verifyLiveOffer(mcpCallTool(connection.client), { productRef, productUrl, clientCents });
+      if (!live.ok) return fail(live.status, live.message, live.currentPriceCents ? { currentPriceEur: eur(live.currentPriceCents) } : {});
+      order = live.order;
+    } finally { await connection.client.close().catch(() => {}); }
+  } else {
     if (typeof productRef !== "string" || !productRef.trim() || productRef.length > 100) return fail(400, "A purchase or request needs a productRef from the catalogue.");
     const ref = productRef.trim();
     let details; let offers; let history;
@@ -118,11 +130,6 @@ async function verifyOrder({ callerId, memberName, productName, priceEur, produc
       if (verdict === "NOT_BEST_PRICE") verdict = "NOT_BEST_PRICE (a cheaper offer exists)";
     }
     order = { product_name: String(details.title || ref), shop: String(chosen.shop || "idealo"), deep_link: chosen.deep_link, price_cents: chosen.total_cents };
-  } else {
-    if (process.env.ALLOW_UNVERIFIED_LIVE_PURCHASES !== "1") return fail(501, "Purchases against the live idealo catalogue are not enabled yet: the server cannot verify the price.");
-    if (clientCents === null || typeof productName !== "string" || !productName.trim()) return fail(400, "A product name and a price are needed.");
-    priceVerified = false;
-    order = { product_name: productName.trim().slice(0, 200), shop: "idealo", deep_link: productUrl || "https://www.idealo.de", price_cents: clientCents };
   }
   return { order, verdict, priceVerified };
 }
@@ -179,7 +186,7 @@ async function walletMembers(callerId) {
 const purchaseTool = {
   type: "function",
   name: "record_mock_purchase",
-  description: "Record an order in the family wallet after the budget check. There is no payment step. Call only when the user explicitly asks to order or buy and the member, chosen product, and price are clear.",
+  description: "Record an order in the family wallet after the budget check. There is no payment step. Call only when the user explicitly asks to order or buy and the member, chosen product, and price are clear. Pass productRef (the product_ref you gave get_product_offers) and productUrl (the chosen offer's deep_link, unchanged). The server checks price and shop with the catalogue itself and refuses a changed price.",
   strict: true,
   parameters: {
     type: "object",
@@ -237,7 +244,7 @@ async function getInstructions(messages, callerId) {
   };
 }
 
-// Server-side budget enforcement for the MOCK catalogue: the model only ever sees offers the signed-in member can buy.
+// Server-side budget enforcement for mock and live offers: the model only ever sees offers the signed-in member can buy.
 // The wallet decides (check_budget -> fits), no cap arithmetic here. Nothing is cached; a wallet failure fails closed.
 async function enforceBudget(callerId, name, result) {
   if (name !== "get_product_offers" && name !== "search_products") return result;
@@ -306,7 +313,14 @@ async function answer(messages, callerId) {
       if (name === "request_parent_approval") return requestParentApproval({ productRef: args.productRef, productUrl: args.productUrl || null, callerId });
       if (!toolNames.has(name)) return { error: true, message: "Unknown tool." };
       if (mock) return enforceBudget(callerId, name, await connection.callTool(name, args));
-      // Live idealo catalogue: NOT budget-filtered here (not verifiable today); only the mock catalogue is enforced.
+      // Live offers: the server fetches the pages itself, converts them to the app's offer shape (total incl. shipping,
+      // deep_link with offerKey) and the wallet filters them per member, as with the mock. Marketplace DE only, because
+      // the order check asks idealo DE. Search and details stay unfiltered.
+      if (name === "get_product_offers") {
+        const productRef = typeof args?.productRef === "string" ? args.productRef : "";
+        try { return await enforceBudget(callerId, name, await liveOffersForModel(mcpCallTool(connection.client), productRef)); }
+        catch { return { product_ref: productRef, offers: [], note: "idealo offers could not be read right now. Do not present this product as buyable; suggest trying again." }; }
+      }
       const toolResult = await connection.client.callTool({ name, arguments: args });
       return toolResult.isError ? { error: true, content: toolResult.content } : (toolResult.structuredContent ?? toolResult.content);
     };

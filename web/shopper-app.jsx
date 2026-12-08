@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.5
+Version:   0.2.6
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -690,7 +690,8 @@ export default function ShopperApp() {
     setStory((s) => ({ ...s, running: false, finished, closed: false }));
   }
   const sampleMember = members[0];
-  const suggestions = ["Der Hobbit", "headphones", "coffee machine", "school backpack"];
+  // Live idealo: current products (owner, 2026-12-08). The sample catalogue only knows its own products.
+  const suggestions = catalogue === "live" ? ["GTA 6", "headphones", "sneakers", "school backpack"] : ["Der Hobbit", "headphones", "coffee machine", "school backpack"];
 
   async function refreshState() {
     try {

@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller
-Version:   0.1.7
+Version:   0.1.8
 Filename:  pending.md
 Pathname:  doc/tasks/pending.md
 Purpose:   Pending tasks and next steps for 12_family_shopper_agent, in order, with owner and proof;
@@ -26,7 +26,7 @@ Earlier list (2026-11-27 late evening, items 1 to 3 partly done):
 2. (You) `boris login` in the container (`--device`) and create the agent in Agent Builder per `doc/runbooks/boris_agent_setup.md`.
 3. (You) Spike #4: does Boris forward the caller identity?
 4. (Orch) Implement the LLM driver in `evals/drivers.py`, run L3 for real (`uv run pytest -q evals -m "l3 or l4"`), then L4 against Boris.
-5. (Orch) Live idealo verification (smoke test #3) so live-catalogue purchases can be enabled (now refused with 501).
+5. (Done 2026-12-08, Task 15) Live idealo orders with a server-checked price; shapes in `doc/research/idealo_samples.md`.
 6. (Orch) Open reviewer remarks (non-blocking): `GET /api/llm` readable by every member; teen and child see family-wide totals; `get_product_details` / `get_product_price_history` not budget-filtered; token TTL of 1 day never refreshed by the Node server; migration re-reads schema outside the transaction; `uv:latest` unpinned in the app image; seed script guard before it wipes the db. Older remarks: `personal_cap: null` not forbidden for teen/child; `deep_link` scheme not restricted; `list_orders("2026-13")` accepted; mock `check_discount` coerces with int().
 7. (Orch) Rewire `src/cli.js` (`npm start`) to the wallet or remove it (removal needs the owner's go).
 8. (You) A real browser click-through of the UI (nobody has done it); scenario S-14 into the eval harness.
@@ -38,7 +38,7 @@ Also open: source of `sale_days` (owner).
 - [x] Provider path against a local fake server: `FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 43 of 43 (NOT a real OpenAI or Nebius key)
 - [x] Docker rebuilt, offline smoke 32 of 32 through `http://localhost:6274`
 - [x] `uv run pytest -q` 152 passed, 13 skipped; ruff clean; `scripts/demo.py` 5/5
-- [ ] Not proven: a real OpenAI key, a real Nebius key, live idealo OAuth, browser click-through, `ALLOW_UNVERIFIED_LIVE_PURCHASES` path
+- [ ] Not proven: a real OpenAI key, a real Nebius key, live idealo OAuth, browser click-through
 
 ## Questions to the owner (2026-11-27 evening, numbered)
 1. Revoke the OpenAI key after the event?

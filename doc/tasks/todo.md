@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.18
+Version:   0.1.19
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -228,7 +228,7 @@ Rules for this task:
 
 Steps:
 - [x] 0. Kanban: story #82 under epic #29, linked to #4 and #9 (owner first runs `gh auth refresh -s project` so `scripts/board.py` can move it)
-- [ ] 1. Spike (time box 1 hour, read-only): read the feature catalog (`describe_feature` for the 23 bundles). Note which give tool gating, screening, throttle, cache, and whether per-role caller credentials exist. Write the result in `doc/runbooks/boris_agent_setup.md`.
+- [x] 1. Spike (time box 1 hour, read-only): read the feature catalog (`describe_feature` for the 23 bundles). Note which give tool gating, screening, throttle, cache, and whether per-role caller credentials exist. Write the result in `doc/runbooks/boris_agent_setup.md`.
 - [x] 2. Diagram: update `doc/diagrams/boris_gateway_config.mmd` (it still says "Bearer key") with the flow above.
 - [x] 3. Wallet HTTP mode: `WALLET_TRANSPORT=streamable-http` binds to 127.0.0.1 only; stdio stays the default. The member token comes from the request `_meta` (signed, checked as today) instead of an env variable. pytest for: valid token, missing token, forged token, a teen token calling `set_budget`.
 - [x] 4. Node client: `src/wallet-client.js` uses `StreamableHTTPClientTransport` to `BORIS_AGENT_URL` with the `x-boris-api-key` header when the URL is set; stdio otherwise. Fail closed. `/api/llm` state shows which path is active.
@@ -324,3 +324,59 @@ flowchart LR
 - [x] README: screenshot at the top, links to the site and the deck
 - [ ] After the merge: Pages deploy, then check the tags on the live URL and refresh LinkedIn's cache (Post Inspector)
 - [ ] Repo admin (mikomeller): Settings > Social preview > upload `pitch/site/img/social_card.png` (for github.com links; needs admin)
+
+## Task 15 — Live idealo orders with a server-checked price (2026-12-08, rhaveen-sa)
+Owner asked: with idealo connected, search AND order must work (headsets, books, socks, a dress). Today live orders are
+refused (501, `src/server.js:122`) and the guided story stops at case 1. Handover pending item 5. Project rule: the server,
+never the client or the model, names the price.
+
+Found on 2026-12-08 (live idealo, signed in): search works for books, headphones, socks and dresses. `get_product_offers`
+returns per offer `key`, `price` ("31,93 €"), `minShippingCost`, `shop.name`, `relocatorUrl` (contains `offerKey=`), 5 per
+page with `nextOffset`. Quirks: a page can be empty while later pages have offers (socks), and page 1 started at position 2.
+
+```mermaid
+sequenceDiagram
+  participant U as Teen (browser)
+  participant S as server.js verifyOrder
+  participant I as idealo MCP (live)
+  participant W as Family Wallet MCP
+  U->>S: order {productRef pr.v1..., productUrl = relocatorUrl, priceEur}
+  S->>I: get_product_offers(productRef), page by page (max 6 pages)
+  I-->>S: offers with key, price, shipping
+  S->>S: find offer by offerKey from productUrl (none given: cheapest);<br/>total = price + shipping in cents (string arithmetic)
+  alt offer missing or client price differs
+    S-->>U: 409 "price changed / offer gone", nothing recorded
+  else price confirmed
+    S->>W: check_budget, then place_order (server price, shop, link)
+    W-->>U: ordered, or refused above budget -> Ask a parent
+  end
+```
+
+Steps:
+- [ ] 1. Save real response shapes (search, details, offers) to `doc/research/idealo_samples.md` (handover: smoke test #3)
+- [x] 2. `src/idealo-price.js`: `verifyLiveOffer(client, productRef, productUrl)`: pages offers (max 6 pages, stop at `nextOffset` 0),
+      parses euro text to cents without floats, matches `offerKey`, returns shop, link, title (from `get_product_details`), total cents. Fails closed.
+- [x] 3. `verifyOrder` in `src/server.js`: a `pr.` ref with idealo connected -> live check; any other ref -> mock catalogue
+      (so the guided story works while idealo is connected). A differing client price -> 409. Remove the unverified
+      `ALLOW_UNVERIFIED_LIVE_PURCHASES` path. Same check for "Ask a parent".
+- [x] 4. Model tool text (`record_mock_purchase`, approval tool, skill): pass `productRef` and the offer link from `get_product_offers`
+- [x] 5. Tests: node script with a fake idealo client (price match, price changed, offer gone, empty first page, bad price text,
+      no offer link -> cheapest, page limit); existing gates: pytest, ruff, `ui_wallet_smoke.mjs`, `offline_agent_budget_check.mjs`, guard checks
+- [x] 6. Live proof on localhost with idealo signed in: Teen orders headphones or a book within 50 €; Child asks for a dress above
+      20 € -> refused -> Ask a parent -> Parent approves; changed price -> 409; guided story finishes with idealo connected
+- [x] 7. Handover, pending and README text; PR with the `automerge` label
+
+Risks and limits:
+- idealo trial: 500 calls per day. One order costs 2 to 7 extra calls (details + offer pages).
+- Prices change: an order can fail with "price changed" between search and order. That is correct, not a bug.
+- Live search results are still not budget-filtered (only the mock is); the wallet still refuses at order time. Not in this task.
+- The order is recorded in the family wallet only. Nobody pays a shop, as before.
+- Not in this task: the summary line "Teen 0,00 € left" after a stopped story (looks like a display bug; not checked in code).
+- Results 2026-12-08 (localhost, idealo signed in, model via TrustBoris LLM Gateway, wallet direct): Teen ordered Sony WH-CH520 White
+  30,94 € (24,99 + 5,95 shipping, voelkner.de) through the Order button; price 1,00 € for a 32,61 € offer -> 409 "the price changed";
+  foreign link -> 400; Child 32,61 € -> canAskParent -> request -> Parent approved -> order at galaxus.de; guided story finished
+  with idealo connected (3 cases, family 278,04 € left); GTA 6 as Teen -> "nothing fits, ask a parent". `live_price_check.mjs` 41/41,
+  `ui_wallet_smoke.mjs` 51 PASS 0 FAIL (offline server), `offline_agent_budget_check.mjs` 10/10, `public_guard_check.mjs` 0 FAIL,
+  pytest 249 passed 16 skipped, ruff clean. Owner's choice: live chips "GTA 6, headphones, sneakers, school backpack".
+- Open: the real model listed the two over-budget GTA offers in a table (skill says not to; the wallet refuses them); SINGLE_OFFER
+  items (digital keys) are not checked and fail closed; no parental content filter exists.
