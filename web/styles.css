@@ -1,6 +1,6 @@
 /*
 Author:    mikomeller, rodrigo, rhaveen-sa
-Version:   0.2.4
+Version:   0.2.5
 Filename:  styles.css
 Pathname:  web/styles.css
 Purpose:   Styles of the Family Shopper web app in the "Rings" design (same system as pitch/pitch.html and doc/design/website_design.md):
@@ -88,7 +88,19 @@ h1,h2{margin:0;letter-spacing:-.02em}h2{font-size:17px;font-weight:700}
 .thinking i{width:8px;height:8px;border-radius:50%;background:var(--teen);animation:pulse 1s infinite ease-in-out}
 .thinking i:nth-child(2){background:var(--child);animation-delay:.15s}.thinking i:nth-child(3){background:var(--fam);animation-delay:.3s}.thinking span{margin-left:6px}
 @keyframes pulse{50%{opacity:.25;transform:translateY(-3px)}}
-@media(prefers-reduced-motion:reduce){.thinking i{animation:none}}
+.thinking-card{background:var(--bg);border-radius:6px 20px 20px 20px;padding:4px 10px 12px;min-width:240px}
+.thinking small{margin-left:auto;padding-left:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.thinking-step{animation:stepin .35s ease-out}
+.thinking-bar{height:3px;border-radius:3px;background:var(--line,rgba(127,127,127,.18));overflow:hidden;margin:0 8px}
+.thinking-bar b{display:block;height:100%;width:35%;border-radius:3px;background:linear-gradient(90deg,var(--teen),var(--child),var(--fam));animation:slide 1.4s infinite ease-in-out}
+@keyframes stepin{from{opacity:0;transform:translateY(4px)}}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+.skeleton{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:var(--bg);margin-top:10px}
+.sk-ring{width:56px;height:56px;border-radius:50%;flex:none}
+.sk-lines{flex:1;display:grid;gap:8px}.sk-lines b{display:block;height:10px;border-radius:5px}.sk-lines b:nth-child(2){width:70%}.sk-lines b:nth-child(3){width:45%}
+.sk-ring,.sk-lines b{background:linear-gradient(90deg,rgba(127,127,127,.14) 25%,rgba(127,127,127,.28) 50%,rgba(127,127,127,.14) 75%);background-size:300% 100%;animation:shimmer 1.3s infinite linear}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.thinking i,.thinking-step,.thinking-bar b,.sk-ring,.sk-lines b{animation:none}.thinking-bar b{width:100%;opacity:.5}}
 .status-area{min-height:8px}
 .error-note{display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bad-bg);color:var(--bad-ink);font-weight:600}
 .notice-note{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--ok-bg);color:var(--ok-ink);font-weight:600}

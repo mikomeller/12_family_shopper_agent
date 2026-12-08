@@ -1,6 +1,6 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.9
+Version:   0.1.10
 Filename:  deploy_public_vm.md
 Pathname:  doc/runbooks/deploy_public_vm.md
 Purpose:   Run the public demo always-on on one small VM (Google Cloud e2-micro or a grokbot sandbox VM): safety model, prompt for the deploy agent, checks
@@ -158,6 +158,14 @@ limits of `src/public-guard.js` still apply.
 Daily cap (owner's decision, 2026-12-08): at most 300 idealo calls per UTC day in the public demo (`PUBLIC_IDEALO_CALLS_PER_DAY`,
 `src/idealo-quota.js`; a connect counts as one call). Above it the VM uses the sample catalogue until the next day, so
 the idealo trial limit of 500 calls per day is never used up. The count is in memory; an app restart starts it again. If the refresh token expires, the VM falls back to the sample catalogue.
+Speed (2026-12-08): the chat caches idealo read calls for 10 minutes (`src/idealo-cache.js`; a cache hit takes no quota),
+runs the catalogue calls of one model round at the same time and shows 2 offer pages per product. The order check always
+asks idealo again. Where a slow answer spends its time:
+
+```bash
+sudo docker compose -f compose.public.yaml logs --since 10m app | grep "chat timing"
+```
+
 Proof 2026-12-08 on the Mac: `PUBLIC_DEMO=1` server with only the token file: log "live (saved sign-in verified)",
 `/api/idealo/status` catalogue live, connect and reconnect 403, Teen GTA 5 PS5 (19,94 €) -> `CONTENT_BLOCKED` "age 18 games".
 
