@@ -1,9 +1,10 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.8
+// Version:   0.1.9
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
-//            orders and approvals through the Family Wallet MCP, model provider settings (parent only)
+//            orders and approvals through the Family Wallet MCP, model provider settings (parent only).
+//            Live orders carry content facts from idealo (src/content-rating.js); the wallet applies the parent content filter.
 import "dotenv/config";
 import OpenAI from "openai";
 import express from "express";
@@ -129,14 +130,18 @@ async function verifyOrder({ callerId, memberName, productName, priceEur, produc
       if (verdict !== "GENUINE" && verdict !== "NOT_BEST_PRICE") return fail(409, "Not recorded: the discount could not be verified.", { verdict: verdict || "UNKNOWN" });
       if (verdict === "NOT_BEST_PRICE") verdict = "NOT_BEST_PRICE (a cheaper offer exists)";
     }
-    order = { product_name: String(details.title || ref), shop: String(chosen.shop || "idealo"), deep_link: chosen.deep_link, price_cents: chosen.total_cents };
+    // The sample catalogue holds only family items (books, toys, school things): no age rating, category "other".
+    order = { product_name: String(details.title || ref), shop: String(chosen.shop || "idealo"), deep_link: chosen.deep_link, price_cents: chosen.total_cents, content_category: "other", age_rating: null };
   }
   return { order, verdict, priceVerified };
 }
 
-const stepIn = (reason) => `${String(reason || "").replace(/\s*A parent can step in: use request_approval\.\s*$/, "").trim()} A parent can step in.`;
+const stepIn = (reason) => `${String(reason || "").replace(/\s*A parent can step in(: use request_approval)?\.\s*$/, "").trim()} A parent can step in.`;
+// Wallet codes of the parent content filter (age rating, blocked category, unknown product type): a parent decides.
+const CONTENT_CODES = new Set(["CONTENT_BLOCKED", "CONTENT_UNKNOWN"]);
 
-// Buy as the signed-in member. The wallet decides: fits -> place_order (child and teen alike); child or teen above own budget but family ok -> 409 canAskParent, nothing recorded.
+// Buy as the signed-in member. The wallet decides: fits -> place_order (child and teen alike); child or teen above own budget but family ok,
+// or blocked by the parent content filter -> 409 canAskParent with the wallet's reason, nothing recorded.
 async function recordMockPurchase(input) {
   const v = await verifyOrder(input);
   if (v.ok === false) return v;
@@ -147,7 +152,7 @@ async function recordMockPurchase(input) {
   // place_order creates nothing when it refuses, so its refusal doubles as the wallet's own reason text.
   const result = await callWallet(memberId, "place_order", order);
   if (!result.ok) {
-    if (budget.needs_approval) return fail(409, stepIn(result.reason), { canAskParent: true, productRef: input.productRef ?? null, priceEur: eur(order.price_cents) });
+    if (CONTENT_CODES.has(result.error_code) || budget.needs_approval) return fail(409, stepIn(result.reason), { canAskParent: true, productRef: input.productRef ?? null, priceEur: eur(order.price_cents), ...(CONTENT_CODES.has(result.error_code) ? { error_code: result.error_code } : {}) });
     return fail(400, `Not recorded: ${result.reason}`);
   }
   const purchase = { id: `order-${result.order_id}`, member: displayName(memberId), productName: order.product_name, priceEur: eur(order.price_cents), productUrl: order.deep_link, shop: order.shop, pendingApproval: false };
@@ -178,6 +183,8 @@ async function walletMembers(callerId) {
       spentEur: eur(b.personal_spent_cents),
       remainingEur: eur(b.remaining_personal_cents ?? b.remaining_family_cents),
       familyCapEur: eur(b.family_cap_cents), familySpentEur: eur(b.family_spent_cents), familyRemainingEur: eur(b.remaining_family_cents),
+      maxAgeRating: Number.isInteger(b.max_age_rating) ? b.max_age_rating : null,
+      blockedCategories: Array.isArray(b.blocked_categories) ? b.blocked_categories : [],
     });
   }
   return members;
@@ -206,7 +213,7 @@ const purchaseTool = {
 const approvalTool = {
   type: "function",
   name: "request_parent_approval",
-  description: "Ask a parent to approve a purchase that is above the member's own remaining budget (child or teen) (after record_mock_purchase answered canAskParent). Creates an open request only; nothing is ordered or spent until a parent approves.",
+  description: "Ask a parent to approve a purchase that is above the member's own remaining budget or blocked by a parent setting such as an age rating (child or teen) (after record_mock_purchase answered canAskParent). Creates an open request only; nothing is ordered or spent until a parent approves.",
   strict: true,
   parameters: {
     type: "object",
@@ -357,7 +364,7 @@ app.get("/api/state", async (request, response) => {
     const orders = await callWallet(request.member, "list_orders");
     const requests = await callWallet(request.member, "list_requests", { status: "open" });
     const purchases = (orders.orders || []).map((o) => ({ id: `order-${o.order_id}`, member: displayName(o.member_id), productName: o.product_name, priceEur: eur(o.price_cents), recordedAt: o.created_at, simulated: true }));
-    const pendingApprovals = (requests.requests || []).map((r) => ({ requestId: r.request_id, member: displayName(r.member_id), productName: r.product_name, priceEur: eur(r.price_cents) }));
+    const pendingApprovals = (requests.requests || []).map((r) => ({ requestId: r.request_id, member: displayName(r.member_id), productName: r.product_name, priceEur: eur(r.price_cents), reason: r.block_reason || null }));
     const own = members.find((m) => m.id === request.member) || members[0];
     response.json({ members, purchases, pendingApprovals, family: own ? { capEur: own.familyCapEur, spentEur: own.familySpentEur, remainingEur: own.familyRemainingEur } : null });
   } catch (error) { response.status(500).json({ error: error.message }); }
@@ -399,6 +406,20 @@ app.post("/api/family/members", (_request, response) => {
   response.status(403).json({ error: "Members and limits live in the Family Wallet; only a parent may change a limit (wallet tool set_budget)." });
 });
 
+// Parent content filter of a teen or child: max age rating and blocked categories. Called as the signed-in member, so the
+// wallet itself refuses a non-parent (NOT_A_PARENT) and a parent target (NOT_FILTERED_ROLE).
+app.post("/api/family/content-filter", async (request, response) => {
+  const { target, maxAgeRating, blockedCategories } = request.body || {};
+  if (typeof target !== "string" || !/^[a-z0-9_-]{1,32}$/.test(target)) return response.status(400).json({ error: "Send a valid target member." });
+  if (maxAgeRating !== null && !Number.isInteger(maxAgeRating)) return response.status(400).json({ error: "maxAgeRating must be a whole number or null." });
+  if (blockedCategories !== null && !(Array.isArray(blockedCategories) && blockedCategories.every((c) => typeof c === "string"))) return response.status(400).json({ error: "blockedCategories must be a list of names or null." });
+  try {
+    const result = await callWallet(request.member, "set_content_filter", { target, max_age_rating: maxAgeRating, blocked_categories: blockedCategories });
+    if (!result.ok) return response.status(result.error_code === "NOT_A_PARENT" ? 403 : 400).json({ error: result.reason, error_code: result.error_code });
+    response.json({ ok: true, message: `Content filter saved for ${displayName(target)}.`, filter: result });
+  } catch (error) { response.status(502).json({ error: error.message }); }
+});
+
 app.post("/api/family/approve", async (request, response) => {
   const requestId = parseRequestId(request.body?.requestId);
   if (requestId === null) return response.status(400).json({ error: "Send a valid requestId." });
@@ -427,7 +448,7 @@ app.post("/api/family/mock-purchases", async (request, response) => {
     return response.status(400).json({ error: "This product link is invalid." });
   }
   const result = await recordMockPurchase({ callerId: request.member, memberName, productName, priceEur, productUrl: productUrl || null, productRef });
-  if (!result.ok) return response.status(result.status || 400).json({ error: result.message, ...(result.verdict ? { verdict: result.verdict } : {}), ...(result.canAskParent ? { canAskParent: true, productRef: result.productRef, priceEur: result.priceEur } : {}) });
+  if (!result.ok) return response.status(result.status || 400).json({ error: result.message, ...(result.verdict ? { verdict: result.verdict } : {}), ...(result.canAskParent ? { canAskParent: true, productRef: result.productRef, priceEur: result.priceEur } : {}), ...(result.error_code ? { error_code: result.error_code } : {}) });
   response.status(201).json(result);
 });
 

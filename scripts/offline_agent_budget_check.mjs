@@ -1,5 +1,5 @@
 // Author:    mikomeller
-// Version:   0.1.3
+// Version:   0.1.4
 // Filename:  offline_agent_budget_check.mjs
 // Pathname:  scripts/offline_agent_budget_check.mjs
 // Purpose:   Checks that the offline responder only offers what the wallet says fits the signed-in member (no HTTP server needed)
@@ -51,7 +51,7 @@ try {
     if (!b.ok || b.remaining_personal_cents < 1099) break;
     const amt = Math.min(b.remaining_personal_cents - 1000, 2000);
     if (amt < 100) break;
-    await callWallet("teen", "place_order", { product_name: "Budget filler", shop: "test", deep_link: "https://example.com/filler", price_cents: amt });
+    await callWallet("teen", "place_order", { product_name: "Budget filler", shop: "test", deep_link: "https://example.com/filler", price_cents: amt, content_category: "other" });
   }
   const b = await callWallet("teen", "check_budget");
   const t2 = await ask("teen", "Der Hobbit");

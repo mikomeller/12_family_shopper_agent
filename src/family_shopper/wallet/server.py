@@ -1,6 +1,6 @@
 """
 Author:    mikomeller
-Version:   0.1.3
+Version:   0.1.4
 Filename:  server.py
 Pathname:  src/family_shopper/wallet/server.py
 Purpose:   Family Wallet MCP server: stdio, or streamable-http on 127.0.0.1 for the TrustBoris tunnel;
@@ -62,15 +62,37 @@ def check_budget(price_cents: int | None = None) -> dict:
 
 
 @mcp.tool()
-def place_order(product_name: str, shop: str, deep_link: str, price_cents: int) -> dict:
-    """Record a simulated order (no payment) if the personal and family caps allow it."""
-    return service().place_order(product_name, shop, deep_link, price_cents).model_dump()
+def place_order(
+    product_name: str,
+    shop: str,
+    deep_link: str,
+    price_cents: int,
+    content_category: str | None = None,
+    age_rating: int | None = None,
+) -> dict:
+    """Record a simulated order (no payment) if the content filter and the personal and family caps allow it.
+
+    content_category: game, alcohol, tobacco, adult or other; age_rating: 0 to 21 or null."""
+    svc = service()
+    return svc.place_order(
+        product_name, shop, deep_link, price_cents, content_category, age_rating
+    ).model_dump()
 
 
 @mcp.tool()
-def request_approval(product_name: str, shop: str, deep_link: str, price_cents: int) -> dict:
-    """Child or teen: ask a parent to step in when an order is above your own budget."""
-    return service().request_approval(product_name, shop, deep_link, price_cents).model_dump()
+def request_approval(
+    product_name: str,
+    shop: str,
+    deep_link: str,
+    price_cents: int,
+    content_category: str | None = None,
+    age_rating: int | None = None,
+) -> dict:
+    """Child or teen: ask a parent to step in (above your budget, or blocked by a content setting)."""
+    svc = service()
+    return svc.request_approval(
+        product_name, shop, deep_link, price_cents, content_category, age_rating
+    ).model_dump()
 
 
 @mcp.tool()
@@ -89,6 +111,13 @@ def reject_request(request_id: int) -> dict:
 def set_budget(target: str, cap_cents: int | None) -> dict:
     """Parent only: set the cap in cents for 'family' or a member id."""
     return service().set_budget(target, cap_cents).model_dump()
+
+
+@mcp.tool()
+def set_content_filter(target: str, max_age_rating: int | None, blocked_categories: list[str] | None) -> dict:
+    """Parent only: set a teen's or child's max age rating (0-21) and blocked categories
+    (alcohol, tobacco, adult, game). null resets that value to the role default."""
+    return service().set_content_filter(target, max_age_rating, blocked_categories).model_dump()
 
 
 @mcp.tool()

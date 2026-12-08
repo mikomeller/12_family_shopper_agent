@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Author:    mikomeller
-# Version:   0.1.0
+# Version:   0.1.1
 # Filename:  seed_wallet.py
 # Pathname:  scripts/seed_wallet.py
 # Purpose:   Create/reset the demo wallet SQLite (WALLET_DB or data/wallet.sqlite) from the budget config; optionally print member tokens
@@ -39,7 +39,10 @@ def main() -> int:
         conn.close()
     print(f"Seeded {path}: family cap {config['family_cap_cents']} cents")
     for m in config["members"]:
-        print(f"  {m['id']:<10} {m['role']:<7} personal cap {m['personal_cap_cents']}")
+        print(
+            f"  {m['id']:<10} {m['role']:<7} personal cap {m['personal_cap_cents']}"
+            f" max age {m['max_age_rating']} blocked {m['blocked_categories']}"
+        )
     if args.print_tokens:
         secret = os.environ.get("WALLET_TOKEN_SECRET", "")
         if not secret:

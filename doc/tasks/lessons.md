@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller
-Version:   0.1.11
+Version:   0.1.13
 Filename:  lessons.md
 Pathname:  doc/tasks/lessons.md
 Purpose:   Lessons learned and the rules that prevent repeating mistakes; review at the start of every session
@@ -98,3 +98,12 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   GitHub starts no other workflow from a push made with that token. A rerun of the failed deploy then found two artifacts.
   *Rule:* after an automerge that touches `pitch/**` or `doc/design/**`, start `gh workflow run pages.yml --ref main` and
   check the live URL; for a failed Pages deploy start a fresh run, never `gh run rerun`.
+- **2026-12-08 — A test server cleared the owner's idealo sign-in.** The worktree shared `.data/idealo-oauth.json` with the main
+  checkout through a link, and "Reconnect idealo" wipes the stored tokens. The running main server stayed connected only in memory.
+  The OAuth callback is fixed at `localhost:6274`, so a second server on another port cannot finish a sign-in anyway.
+  *Rule:* never click "Reconnect idealo" to test; read `/api/idealo/status` first. Run a live idealo test only on 6274/3001, with the
+  owner's OK to stop any other server there, and give a worktree its own `.data` copy, never a link.
+- **2026-12-08 — The app was not usable on a phone.** At 390 px the sticky top bar took 30% of the screen, the chat was a
+  scroll box inside the page scroll, replies were indented so prices wrapped, and the "Done" toast never cleared.
+  *Rule:* before a UI PR, check the app at 390 px width (an iframe of that width works when Chrome cannot resize) and at
+  desktop width. No sticky bars and no nested scroll areas on a phone.

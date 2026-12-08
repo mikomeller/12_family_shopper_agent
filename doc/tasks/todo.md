@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.20
+Version:   0.1.21
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -428,13 +428,14 @@ Wallet rule (teen and child only; a parent is never filtered):
 1. `content_category` missing or not in {game, alcohol, tobacco, adult, other} -> `CONTENT_UNKNOWN`, routed to a parent.
 2. Category in the member's blocked list -> `CONTENT_BLOCKED`.
 3. `age_rating` > member's `max_age_rating` -> `CONTENT_BLOCKED`.
-4. Category `game` and `age_rating` null -> `CONTENT_BLOCKED` (fail closed).
+4. Category `game` and `age_rating` null -> `CONTENT_BLOCKED` (fail closed). Intended: this holds even when the parent sets
+   the max age to 21, because an unrated game is unknown, not "all ages".
 5. Else the budget rules run as today.
 Defaults when the stored value is NULL (also after the migration on the public VM): teen max 16, child max 12, both block
 alcohol, tobacco, adult. Parent: never filtered.
 
 Steps (orchestrated: Opus designs, reviews and runs the live proof; Sonnet builds from exact specs):
-- [ ] 1. **wallet-dev (Sonnet)**, files `src/family_shopper/wallet/{db,service,server}.py`, `scripts/seed_wallet.py`,
+- [x] 1. **wallet-dev (Sonnet)**, files `src/family_shopper/wallet/{db,service,server}.py`, `scripts/seed_wallet.py`,
       `scripts/reset_demo_wallet.py`, `config/family_budget.example.yaml`, `evals/drivers.py`:
       - `members`: add `max_age_rating INTEGER NULL CHECK (0..21)`, `blocked_categories TEXT NULL` (comma list).
         `approval_requests`: add `content_category TEXT NULL`, `age_rating INTEGER NULL`, `block_reason TEXT NULL`.
@@ -448,28 +449,45 @@ Steps (orchestrated: Opus designs, reviews and runs the live proof; Sonnet build
         child (`NOT_FILTERED_ROLE` for a parent), validates values. `check_budget` returns the caller's filter.
       - Gating lists in `evals/harness.py`: teen and child do not see `set_content_filter`.
       - Existing callers in `evals/drivers.py` pass `content_category="other"`.
-- [ ] 2. **Opus (me)**, `src/content-rating.js` (new) + `src/idealo-price.js`: `contentFacts(details, offer)`. Category from the
+- [x] 2. **Opus (me)**, `src/content-rating.js` (new) + `src/idealo-price.js`: `contentFacts(details, offer)`. Category from the
       chosen offer's `relocatorUrl` categoryId (map table); age = max of USK/PEGI in `productSpecification` and `productOverview`
-      ("18 Jahre", "ab 16", "ohne Altersbeschränkung" -> 0); "unter 18 Jahren verboten" or "für Erwachsene" -> 18 in any category;
+      ("18 Jahre", "ab 16", "ohne Altersbeschränkung" -> 0); "unter 16/18 Jahren verboten" -> 16/18 in any category;
+      **changed:** "für Erwachsene" is not read as 18, because idealo also uses it for adult bikes and clothes;
       USK/PEGI present with an unknown category -> `game`. Look up Switch, Xbox Series, wine, beer IDs live first.
       `verifyLiveOffer` returns the facts with the order.
-- [ ] 3. **Opus (me)**, `src/server.js`, `src/mock-catalogue.js`, `web/shopper-app.jsx`: send the facts to `place_order` and
+- [x] 3. **Opus (me)**, `src/server.js`, `src/mock-catalogue.js`, `web/shopper-app.jsx`: send the facts to `place_order` and
       `request_approval`; mock products get `content_category`/`age_rating`; a `CONTENT_*` refusal becomes 409 `canAskParent`
       with the wallet's reason; UI parent setting in the budgets panel (max age, blocked categories); the parent's request list
       shows the reason. Steps 1 and 2 touch different files and run in parallel; step 3 follows both.
-- [ ] 4. **test-eval (Sonnet)**: `tests/test_content_filter.py`: teen blocked for USK 18 within budget; child blocked for alcohol;
+- [x] 4. **test-eval (Sonnet)**: `tests/test_content_filter.py`: teen blocked for USK 18 within budget; child blocked for alcohol;
       game with no rating blocked; missing category -> `CONTENT_UNKNOWN`; parent allowed; teen calls `set_content_filter` -> refused;
       forged member identity refused; approve after a block places the order; NULL defaults after migration.
       `scripts/content_filter_check.mjs` (like `live_price_check.mjs`, fake idealo client): GTA 6 PRODUCT -> game/18, PSN key
       SINGLE_OFFER -> game/null (fail closed), whisky -> alcohol/18, headphones -> other/null, a spoofed `categoryId` in a
       client link is ignored.
-- [ ] 5. **reviewer (Opus)**: diff review for filter bypass, identity spoofing, fail-open paths. Gates: pytest, ruff,
+- [x] 5. **reviewer (Opus)**: diff review for filter bypass, identity spoofing, fail-open paths. Gates: pytest, ruff,
       `live_price_check.mjs`, `content_filter_check.mjs`, `ui_wallet_smoke.mjs`, `offline_agent_budget_check.mjs`, guard checks.
-- [ ] 6. **Opus (me)**, live run on localhost with idealo signed in: Teen orders GTA 5 PS5 (19,94 €, inside budget) -> "Blocked by a
+- [x] 6. **Opus (me)**, live run on localhost with idealo signed in: Teen orders GTA 5 PS5 (19,94 €, inside budget) -> "Blocked by a
       parent setting: age 18 games" -> Ask a parent -> Parent approves -> order. Teen orders headphones -> ordered. Parent orders GTA 6
       -> ordered. Record results here.
-- [ ] 7. **docs-demo (Sonnet)**: README, `doc/handover/HANDOVER.md`, `doc/tasks/pending.md`, `doc/research/idealo_samples.md`
+      **Mock path:** `src/server.js` sends `content_category: "other"` for mock offers; `src/mock-catalogue.js` is unchanged.
+- [x] 7. **docs-demo (Sonnet)**: README, `doc/handover/HANDOVER.md`, `doc/tasks/pending.md`, `doc/research/idealo_samples.md`
       (rating fields). Then PR with the `automerge` label.
+
+Results (2026-12-08):
+- Gates: `uv run ruff check .` passes; pytest 265 passed, 16 skipped; `content_filter_check.mjs` 32/32; `live_price_check.mjs`
+  41/41; `offline_agent_budget_check.mjs` and `public_guard_check` pass; `vite build` passes.
+- Live run on localhost:6274 in Chrome (live idealo, TrustBoris LLM Gateway, wallet direct):
+  - Teen orders GTA 5 PS5 at saturn.de, 19,94 € (inside 50 €) -> refused: "Blocked by a parent setting: age 18 games."
+    -> Ask a parent -> the parent sees the reason and approves -> order recorded.
+  - Teen orders Philips TAH2000 headphones, 23,01 € -> ordered (7,05 € left).
+  - Parent orders GTA 6 PS5 at joybuy.de, 79,00 € -> ordered (family 278,05 € left).
+- Phone layout (owner report): at 390 px the sticky top bar took 30% of the screen, the chat scrolled inside the page and
+  prices wrapped. Fixed in `web/styles.css` (<= 640 px block) and `web/shopper-app.jsx` (toast clears after 5 s; story scroll
+  works without the inner chat scroll). Checked in Chrome in a 390 px frame; page width 375 px, no sideways scroll.
+- Open: the TrustBoris Agent Gateway must allow `set_content_filter` (parent) and the new params (human step).
+- Open (owner decision): lock `POST /api/family/content-filter` in the public demo (`LOCKED_ROUTES`)? Budget routes are not
+  locked today, so it is open for now.
 
 Trust boundary (for the reviewer): the wallet trusts its caller (the Node server) for content facts, as it already does for the
 price. The model never calls the wallet directly in the web app; eval drivers do, as test clients. A missing value counts as unknown.

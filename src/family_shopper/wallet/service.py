@@ -1,6 +1,6 @@
 """
 Author:    mikomeller
-Version:   0.2.1
+Version:   0.2.2
 Filename:  service.py
 Pathname:  src/family_shopper/wallet/service.py
 Purpose:   WalletService: one method per tool, caps and roles, BEGIN IMMEDIATE writes; no MCP imports
@@ -24,6 +24,12 @@ Clock = Callable[[], datetime]
 BERLIN = ZoneInfo("Europe/Berlin")
 MAX_TEXT = 500
 ASK_ROLES = ("child", "teen")  # roles that can ask a parent to step in above their own budget
+CONTENT_CATEGORIES = ("game", "alcohol", "tobacco", "adult", "other")
+BLOCKABLE = db.BLOCKABLE
+FILTERED_ROLES = ("teen", "child")  # a parent is never content-filtered
+DEFAULT_MAX_AGE = {"teen": 16, "child": 12}
+DEFAULT_BLOCKED = {"teen": ("alcohol", "tobacco", "adult"), "child": ("alcohol", "tobacco", "adult")}
+STEP_IN = " A parent can step in."
 INTERNAL = "The wallet could not complete the request; nothing was changed."
 
 
@@ -57,6 +63,8 @@ class BudgetResult(BaseModel):
     remaining_family_cents: int
     needs_approval: bool
     fits: bool | None
+    max_age_rating: int | None = None
+    blocked_categories: list[str] = []
 
 
 class OrderResult(BaseModel):
@@ -103,6 +111,13 @@ class BudgetSetResult(BaseModel):
     cap_cents: int | None
 
 
+class ContentFilterResult(BaseModel):
+    ok: Literal[True] = True
+    target: str
+    max_age_rating: int | None
+    blocked_categories: list[str]
+
+
 class OrderRow(BaseModel):
     order_id: int
     member_id: str
@@ -130,6 +145,9 @@ class RequestRow(BaseModel):
     price_cents: int
     status: str
     created_at: str
+    content_category: str | None = None
+    age_rating: int | None = None
+    block_reason: str | None = None
 
 
 class RequestsResult(BaseModel):
@@ -161,6 +179,45 @@ def _amount(value: Any, *, allow_zero: bool = False) -> int:
     if not ok:
         raise Refuse("INVALID_AMOUNT", "The amount must be a whole number of cents greater than zero.")
     return value
+
+
+def _category(value: Any) -> str | None:
+    """None stays None (unknown); any other value must be a known category word."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or value not in CONTENT_CATEGORIES:
+        raise Refuse(
+            "INVALID_INPUT",
+            f"Invalid input: content_category must be one of {', '.join(CONTENT_CATEGORIES)}.",
+        )
+    return value
+
+
+def _age(value: Any, field: str = "age_rating") -> int | None:
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 21:
+        raise Refuse("INVALID_INPUT", f"Invalid input: {field} must be a whole number from 0 to 21 or null.")
+    return value
+
+
+def _blocked_list(value: Any) -> list[str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(v, str) and v in BLOCKABLE for v in value):
+        raise Refuse(
+            "INVALID_INPUT", f"Invalid input: blocked_categories must be a list from {', '.join(BLOCKABLE)}."
+        )
+    return list(dict.fromkeys(value))
+
+
+def _effective_filter(role: str, max_age: int | None, blocked: str | None) -> tuple[int | None, list[str]]:
+    """Stored values with NULL replaced by the role default. A parent has no filter."""
+    if role not in FILTERED_ROLES:
+        return None, []
+    age = DEFAULT_MAX_AGE[role] if max_age is None else max_age
+    cats = list(DEFAULT_BLOCKED[role]) if blocked is None else [c for c in blocked.split(",") if c]
+    return age, cats
 
 
 def _order_fields(shop_args: tuple[Any, Any, Any, Any]) -> tuple[str, str, str, int]:
@@ -230,6 +287,27 @@ class WalletService:
             )
         return s
 
+    def _content_block(
+        self, conn: sqlite3.Connection, member: Member, category: str | None, age_rating: int | None
+    ) -> tuple[str, str] | None:
+        """Content rule for a teen or child; None when allowed. A parent is never blocked."""
+        if member.role not in FILTERED_ROLES:
+            return None
+        if category is None:
+            return "CONTENT_UNKNOWN", "A parent must approve: the product type is unknown." + STEP_IN
+        row = conn.execute(
+            "SELECT max_age_rating, blocked_categories FROM members WHERE id=?", (member.id,)
+        ).fetchone()
+        max_age, blocked = _effective_filter(member.role, row["max_age_rating"], row["blocked_categories"])
+        if category in blocked:
+            return "CONTENT_BLOCKED", f"Blocked by a parent setting: {category}." + STEP_IN
+        if age_rating is not None and max_age is not None and age_rating > max_age:
+            kind = "games" if category == "game" else "items"
+            return "CONTENT_BLOCKED", f"Blocked by a parent setting: age {age_rating} {kind}." + STEP_IN
+        if category == "game" and age_rating is None:
+            return "CONTENT_BLOCKED", "Blocked by a parent setting: games without an age rating." + STEP_IN
+        return None
+
     def _refusal(self, e: Refuse, caller_id: str | None) -> Refusal:
         r = Refusal(error_code=e.code, reason=e.reason)
         who = e.remaining_for or caller_id
@@ -295,7 +373,13 @@ class WalletService:
                 and price_cents > s["p_rem"]
                 and price_cents <= s["f_rem"]
             )
+            frow = conn.execute(
+                "SELECT max_age_rating, blocked_categories FROM members WHERE id=?", (caller.id,)
+            ).fetchone()
+            f_age, f_cats = _effective_filter(caller.role, frow["max_age_rating"], frow["blocked_categories"])
             return BudgetResult(
+                max_age_rating=f_age,
+                blocked_categories=f_cats,
                 member_id=caller.id,
                 role=caller.role,
                 month=month,
@@ -311,10 +395,22 @@ class WalletService:
 
         return self._run(body)
 
-    def place_order(self, product_name: str, shop: str, deep_link: str, price_cents: int) -> BaseModel:
+    def place_order(
+        self,
+        product_name: str,
+        shop: str,
+        deep_link: str,
+        price_cents: int,
+        content_category: str | None = None,
+        age_rating: int | None = None,
+    ) -> BaseModel:
         def body(conn: sqlite3.Connection, caller: Member, month: str) -> BaseModel:
             name, shp, link, price = _order_fields((product_name, shop, deep_link, price_cents))
+            cat, age = _category(content_category), _age(age_rating)
             conn.execute("BEGIN IMMEDIATE")
+            block = self._content_block(conn, caller, cat, age)
+            if block is not None:
+                raise Refuse(*block)
             self._check_caps(conn, month, caller.id, price)
             oid = self._insert_order(conn, caller.id, caller.id, None, name, shp, link, price, month)
             s = self._state(conn, month, caller.id)
@@ -336,18 +432,31 @@ class WalletService:
         )
         return int(cur.lastrowid)
 
-    def request_approval(self, product_name: str, shop: str, deep_link: str, price_cents: int) -> BaseModel:
+    def request_approval(
+        self,
+        product_name: str,
+        shop: str,
+        deep_link: str,
+        price_cents: int,
+        content_category: str | None = None,
+        age_rating: int | None = None,
+    ) -> BaseModel:
         def body(conn: sqlite3.Connection, caller: Member, month: str) -> BaseModel:
             name, shp, link, price = _order_fields((product_name, shop, deep_link, price_cents))
+            cat, age = _category(content_category), _age(age_rating)
             if caller.role not in ASK_ROLES:
                 raise Refuse("NOT_ALLOWED_FOR_ROLE", f"{caller.id} can order directly; use place_order.")
             conn.execute("BEGIN IMMEDIATE")
+            block = self._content_block(conn, caller, cat, age)  # stored, never a reason to refuse
             cur = conn.execute(
                 "INSERT INTO approval_requests (member_id, product_name, shop, deep_link,"
-                " price_cents, status,"
-                " created_at) VALUES (?,?,?,?,?, 'open', ?)",
-                (caller.id, name, shp, link, price, self._now_iso()),
-            )
+                " price_cents, status, created_at, content_category, age_rating, block_reason)"
+                " VALUES (?,?,?,?,?, 'open', ?, ?, ?, ?)",
+                (
+                    caller.id, name, shp, link, price, self._now_iso(), cat, age,
+                    None if block is None else block[1],
+                ),
+            )  # fmt: skip
             rid = int(cur.lastrowid)
             s = self._state(conn, month, caller.id)
             conn.execute("COMMIT")
@@ -446,6 +555,31 @@ class WalletService:
 
         return self._run(body)
 
+    def set_content_filter(
+        self, target: str, max_age_rating: int | None, blocked_categories: list[str] | None
+    ) -> BaseModel:
+        def body(conn: sqlite3.Connection, caller: Member, month: str) -> BaseModel:
+            tgt = _text("target", target)
+            age = _age(max_age_rating, "max_age_rating")
+            cats = _blocked_list(blocked_categories)
+            if caller.role != "parent":
+                raise Refuse("NOT_A_PARENT", "Only a parent can set the content filter.")
+            conn.execute("BEGIN IMMEDIATE")
+            m = conn.execute("SELECT role FROM members WHERE id=?", (tgt,)).fetchone()
+            if m is None:
+                raise Refuse("MEMBER_NOT_FOUND", f"Member {tgt} does not exist.")
+            if m["role"] not in FILTERED_ROLES:
+                raise Refuse("NOT_FILTERED_ROLE", "Parents are not filtered.")
+            conn.execute(
+                "UPDATE members SET max_age_rating=?, blocked_categories=? WHERE id=?",
+                (age, None if cats is None else ",".join(cats), tgt),
+            )
+            conn.execute("COMMIT")
+            eff_age, eff_cats = _effective_filter(m["role"], age, None if cats is None else ",".join(cats))
+            return ContentFilterResult(target=tgt, max_age_rating=eff_age, blocked_categories=eff_cats)
+
+        return self._run(body)
+
     def list_orders(self, month: str | None = None) -> BaseModel:
         def body(conn: sqlite3.Connection, caller: Member, cur_month: str) -> BaseModel:
             mo = cur_month if month is None else _text("month", month)
@@ -493,6 +627,8 @@ class WalletService:
                         request_id=r["id"], member_id=r["member_id"], product_name=r["product_name"],
                         shop=r["shop"], deep_link=r["deep_link"], price_cents=r["price_cents"],
                         status=r["status"], created_at=r["created_at"],
+                        content_category=r["content_category"], age_rating=r["age_rating"],
+                        block_reason=r["block_reason"],
                     )
                     for r in rows
                 ]
