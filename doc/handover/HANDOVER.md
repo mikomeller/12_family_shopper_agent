@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.17
+Version:   0.1.18
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -70,9 +70,8 @@ Branch `rhaveen-sa-content-filter`. Not committed when this note was written.
   Teen ordered Philips TAH2000 headphones (23,01 €) directly. Parent ordered GTA 6 PS5 (79,00 €) directly.
 - **Phone layout fix (same branch).** At 640 px or less the top bar is not sticky, the chat has no inner scroll box,
   replies use the full width, and the status toast clears after 5 s.
-- **Human step (Claude cannot do it).** In the TrustBoris Agent Gateway: allow the new tool `set_content_filter` for the parent role and hide it
-  for teen and child. Allow the new params `content_category` and `age_rating` on `place_order` and `request_approval`.
-  See `doc/runbooks/boris_agent_setup.md` section D. Not done, unverified.
+- **TrustBoris Agent Gateway:** verified on the public VM through the TrustBoris Agent Gateway (2026-12-08, main session): `/api/state` shows the filter; `set_content_filter` as parent 200, as teen 403 `NOT_A_PARENT`; the guided story ran, so `place_order` with the new params passes the gateway. Nothing had to be allowed at Boris: per-role gating at Boris is not in place, the wallet is the per-role gate.
+  Open: a `CONTENT_BLOCKED` refusal on the VM (needs the redeploy with PR #93).
 - **Owner decision (2026-12-08).** In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` stays open,
   like the budget routes. Visitors can try the parent setting; the demo reset restores the defaults.
 - **Limits.** Tobacco has no idealo category ID, so tobacco is not detected by category. "für Erwachsene" is not read as 18.
