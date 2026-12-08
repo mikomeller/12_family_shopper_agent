@@ -1,8 +1,9 @@
 # Author:    mikomeller
-# Version:   0.1.0
+# Version:   0.1.1
 # Filename:  ci.yml
 # Pathname:  .github/workflows/ci.yml
-# Purpose:   CI on pull requests into main: ruff and pytest; squash-merge PRs labelled "automerge" once green
+# Purpose:   CI on pull requests into main: ruff and pytest; squash-merge PRs labelled "automerge" once green,
+#            then start the Pages deploy when the PR changed the site (a GITHUB_TOKEN push starts no workflow by itself)
 name: CI
 
 on:
@@ -37,9 +38,23 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write   # gh workflow run pages.yml
     steps:
       - name: Squash-merge the pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr merge --squash "$PR_URL"
+      # A merge made with GITHUB_TOKEN does not start pages.yml on push; a workflow_dispatch from it does.
+      - name: Start the Pages deploy if the site changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh pr diff --name-only "$PR_URL" | grep -qE '^(pitch/|doc/design/|\.github/workflows/pages\.yml$)'; then
+            gh workflow run pages.yml --repo "$REPO" --ref main
+            echo "Pages deploy started."
+          else
+            echo "No site files changed."
+          fi
