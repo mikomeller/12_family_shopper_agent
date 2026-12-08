@@ -98,3 +98,7 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   GitHub starts no other workflow from a push made with that token. A rerun of the failed deploy then found two artifacts.
   *Rule:* after an automerge that touches `pitch/**` or `doc/design/**`, start `gh workflow run pages.yml --ref main` and
   check the live URL; for a failed Pages deploy start a fresh run, never `gh run rerun`.
+- **2026-12-08 — "No payment was made." stayed visible after the label cleanup (Task 12).** I checked the UI, skill, tool text
+  and the built bundle, but not the messages the server builds at runtime (`src/server.js` order result).
+  *Rule:* a wording cleanup greps `src/`, `web/` and `skills/` for the words, and checks one real result of each changed flow
+  in the running app (order, refusal, approval), not only the static bundle.
