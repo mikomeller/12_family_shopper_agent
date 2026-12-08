@@ -116,3 +116,6 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   The app answered `tunnel_not_connected`. Recreating the tunnel fixed it.
   *Rule:* recreate `wallet tunnel app` together (`up -d --force-recreate`), and after every VM update check `/api/state` through
   the public URL, not only the container health.
+- **2026-12-08 — The site screenshots were stretched on phones.** `figure img{width:100%}` with `height="913"` kept the height
+  fixed while the width shrank (262x913 px on a phone). *Rule:* every responsive image with width/height attributes also gets
+  `height:auto`; check each page at phone width and measure the image ratio before a site PR.
