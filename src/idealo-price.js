@@ -1,5 +1,5 @@
 // Author:    rhaveen-sa
-// Version:   0.1.2
+// Version:   0.1.3
 // Filename:  idealo-price.js
 // Pathname:  src/idealo-price.js
 // Purpose:   Live idealo offers in the app's own offer shape, and the server-side price check for live orders.
@@ -9,6 +9,7 @@
 
 import { contentFacts } from "./content-rating.js";
 
+export const MODEL_OFFER_PAGES = 2; // what the chat shows: 10 offers; fewer sequential idealo calls per product
 export const MAX_OFFER_PAGES = 4; // 5 offers per page; idealo trial allows 500 calls per day
 
 // "1.299,00 €" -> 129900. German euro text only; no floats. Returns null for anything else.
@@ -72,7 +73,7 @@ export async function fetchLiveOffers(callTool, productRef, { maxPages = MAX_OFF
 
 // The app's offer shape for the model: same fields as the mock catalogue (deep_link, total_cents, ...).
 export async function liveOffersForModel(callTool, productRef) {
-  const { offers, complete, unreadable } = await fetchLiveOffers(callTool, productRef);
+  const { offers, complete, unreadable } = await fetchLiveOffers(callTool, productRef, { maxPages: MODEL_OFFER_PAGES });
   const out = { product_ref: productRef, offers, source: "live idealo, prices in cents incl. cheapest shipping" };
   if (!complete) out.more_offers_not_shown = true;
   if (unreadable) out.unreadable_offers_left_out = unreadable;

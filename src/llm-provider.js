@@ -1,5 +1,5 @@
 // Author:    mikomeller, rhaveen-sa
-// Version:   0.1.4
+// Version:   0.1.5
 // Filename:  llm-provider.js
 // Pathname:  src/llm-provider.js
 // Purpose:   Bring-your-own model provider (incl. Affinidi TrustBoris LLM Gateway): preset registry, in-memory key store, Chat Completions tool loop
@@ -121,7 +121,9 @@ export function authHeaders(apiKey = config.apiKey) {
 }
 
 // Chat Completions tool loop (up to 6 turns). callTool(name, args) returns a JSON-able result; errors are fed back to the model.
-export async function chatCompletionsLoop({ system, messages, tools, callTool, maxTurns = 6 }) {
+// runCalls(calls, run) may run the calls of one turn at the same time; the default runs them in order.
+const inOrder = async (calls, run) => { const out = []; for (const c of calls) out.push(await run(c)); return out; };
+export async function chatCompletionsLoop({ system, messages, tools, callTool, maxTurns = 6, runCalls = inOrder }) {
   const { baseUrl, model, apiKey } = config;
   const convo = [{ role: "system", content: system }, ...messages];
   const chatTools = toChatTools(tools);
@@ -140,12 +142,11 @@ export async function chatCompletionsLoop({ system, messages, tools, callTool, m
     const calls = msg.tool_calls || [];
     if (!calls.length) return msg.content || "I couldn't prepare a response. Please try again.";
     convo.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls });
-    for (const call of calls) {
-      let result;
-      try { result = await callTool(call.function?.name, JSON.parse(call.function?.arguments || "{}")); }
-      catch (error) { result = { error: true, message: error.message }; }
-      convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
-    }
+    const results = await runCalls(calls.map((c) => ({ ...c, name: c.function?.name })), async (call) => {
+      try { return await callTool(call.function?.name, JSON.parse(call.function?.arguments || "{}")); }
+      catch (error) { return { error: true, message: error.message }; }
+    });
+    calls.forEach((call, i) => convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(results[i]) }));
   }
   return "I hit the tool-call limit. Please try again.";
 }

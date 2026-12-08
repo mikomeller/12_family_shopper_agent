@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.10
+Version:   0.2.11
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -358,6 +358,20 @@ function MemberCard({ member, me, isParent, onSaveFilter }) {
   );
 }
 
+// Shown while the agent works. A live answer takes 15 to 25 s (model plus several idealo calls), so the label moves
+// through the real steps of the work and a thin bar runs, instead of three dots alone.
+const THINKING_STEPS = [[0, "Reading your request"], [2, "Searching idealo"], [7, "Comparing shops and prices"], [13, "Checking the family budget"], [19, "Writing the answer"]];
+function Thinking() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => { const t = setInterval(() => setSeconds((s) => s + 1), 1000); return () => clearInterval(t); }, []);
+  const label = THINKING_STEPS.filter(([from]) => seconds >= from).at(-1)[1];
+  return <div className="thinking-card"><div className="thinking"><i /><i /><i /><span key={label} className="thinking-step">{label}…</span>{seconds >= 4 && <small>{seconds} s</small>}</div><div className="thinking-bar"><b /></div></div>;
+}
+
+function BudgetsSkeleton() {
+  return <div className="skeleton" aria-hidden="true"><div className="sk-ring" /><div className="sk-lines"><b /><b /><b /></div></div>;
+}
+
 function ChatMessage({ message, onMockPurchase, onAskParent, budget }) {
   const assistant = message.role === "assistant";
   return (
@@ -533,6 +547,7 @@ export default function ShopperApp() {
   const api = (url, options = {}) => fetch(url, { ...options, headers: { ...(options.headers || {}), "X-Family-Member": accountRef.current } });
   const switchAccount = (id) => { try { localStorage.setItem("familyMember", id); } catch { /* ignore */ } setAccount(id); setError(""); };
   const [members, setMembers] = useState([]);
+  const [stateLoaded, setStateLoaded] = useState(false);
   const [purchases, setPurchases] = useState([]);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const [family, setFamily] = useState(null);
@@ -747,7 +762,7 @@ export default function ShopperApp() {
     } catch (err) {
       setError(err.message);
       return false;
-    }
+    } finally { setStateLoaded(true); }
   }
 
   useEffect(() => {
@@ -983,7 +998,7 @@ export default function ShopperApp() {
                   {suggestions.map((suggestion) => <button key={suggestion} type="button" className="suggestion" disabled={story.running || busy} onClick={() => sendMessage(suggestion)}>{suggestion}<Icon name="arrow" size={15} /></button>)}
                 </div>
               </div>
-            ) : <div className="messages">{messages.map((message, index) => <ChatMessage key={`${index}-${message.role}`} message={message.role === "assistant" ? { ...message, memberName: cap(account) } : message} onMockPurchase={recordMockPurchase} onAskParent={askParent} budget={{ locked: story.running, role: account, meLeft: me?.remainingEur, familyLeft: family?.remainingEur }} />)}{busy && <div className="message-row assistant-row" role="status"><div className="thinking"><i /><i /><i /><span>Agent is comparing offers…</span></div></div>}<div ref={endRef} /></div>}
+            ) : <div className="messages">{messages.map((message, index) => <ChatMessage key={`${index}-${message.role}`} message={message.role === "assistant" ? { ...message, memberName: cap(account) } : message} onMockPurchase={recordMockPurchase} onAskParent={askParent} budget={{ locked: story.running, role: account, meLeft: me?.remainingEur, familyLeft: family?.remainingEur }} />)}{busy && <div className="message-row assistant-row" role="status" aria-label="Agent is comparing offers"><Thinking /></div>}<div ref={endRef} /></div>}
           </div>
 
           <div className="status-area" aria-live="polite">
@@ -1006,7 +1021,7 @@ export default function ShopperApp() {
               { tone: "fam", pct: pctOf(family.spentEur, family.capEur), name: "Family" },
             ]} />}
             {members.map((member) => <MemberCard key={member.name} member={member} me={String(member.name).toLowerCase() === account} isParent={isParent} onSaveFilter={saveContentFilter} />)}
-            {members.length === 0 && <div className="empty-card">No budgets loaded yet.</div>}
+            {members.length === 0 && (stateLoaded ? <div className="empty-card">No budgets loaded yet.</div> : <><BudgetsSkeleton /><BudgetsSkeleton /></>)}
           </details>
 
           <section className={`panel ${isParent && pendingApprovals.length ? "panel-first" : ""}`}>
