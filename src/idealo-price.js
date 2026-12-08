@@ -1,11 +1,13 @@
 // Author:    rhaveen-sa
-// Version:   0.1.1
+// Version:   0.1.2
 // Filename:  idealo-price.js
 // Pathname:  src/idealo-price.js
 // Purpose:   Live idealo offers in the app's own offer shape, and the server-side price check for live orders.
 //            The server, never the client or the model, names the price: it asks idealo for the offers itself,
 //            finds the chosen offer by its offerKey and takes item price + cheapest shipping in whole cents.
 //            Response shapes: doc/research/idealo_samples.md. Fails closed on anything it cannot read.
+
+import { contentFacts } from "./content-rating.js";
 
 export const MAX_OFFER_PAGES = 4; // 5 offers per page; idealo trial allows 500 calls per day
 
@@ -96,7 +98,8 @@ export async function verifyLiveOffer(callTool, { productRef, productUrl, client
     return { ok: false, status: 409, message: `Not recorded: the price changed. idealo now lists € ${(chosen.total_cents / 100).toFixed(2).replace(".", ",")} including shipping at ${chosen.shop}.`, currentPriceCents: chosen.total_cents };
   }
   const title = [details?.name, details?.nameDelta].filter((s) => typeof s === "string" && s.trim()).join(" ").slice(0, 180) || "idealo product";
-  return { ok: true, order: { product_name: title, shop: chosen.shop, deep_link: chosen.deep_link, price_cents: chosen.total_cents } };
+  const { content_category, age_rating } = contentFacts(details, chosen.deep_link);
+  return { ok: true, order: { product_name: title, shop: chosen.shop, deep_link: chosen.deep_link, price_cents: chosen.total_cents, content_category, age_rating } };
 }
 
 // Adapter for an MCP client: structured result of a tool call, or the JSON text content. Throws on a tool error.

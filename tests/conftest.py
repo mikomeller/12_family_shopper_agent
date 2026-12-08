@@ -1,5 +1,5 @@
 # Author:    mikomeller
-# Version:   0.1.0
+# Version:   0.1.1
 # Filename:  conftest.py
 # Pathname:  tests/conftest.py
 # Purpose:   Shared fixtures for the wallet tests: temp SQLite db, example config, fake clock, resolvers
@@ -133,8 +133,16 @@ class Ledger:
         self._exec(
             "INSERT INTO orders (member_id, placed_by, product_name, shop, deep_link, price_cents,"
             " month, created_at) VALUES (?,?,?,?,?,?,?,?)",
-            (member_id, member_id, "seed", "seed", "https://x.test/seed", cents, month,
-             self.clock().isoformat()),
+            (
+                member_id,
+                member_id,
+                "seed",
+                "seed",
+                "https://x.test/seed",
+                cents,
+                month,
+                self.clock().isoformat(),
+            ),
         )
 
     def orders(self) -> int:
@@ -158,4 +166,9 @@ def ledger(db_path, clock) -> Ledger:
     return Ledger(db_path, clock)
 
 
-ORDER = {"product_name": "Der Hobbit", "shop": "shop.test", "deep_link": "https://shop.test/p/1"}
+ORDER = {
+    "product_name": "Der Hobbit",
+    "shop": "shop.test",
+    "deep_link": "https://shop.test/p/1",
+    "content_category": "other",
+}

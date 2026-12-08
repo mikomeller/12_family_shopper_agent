@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Author:    mikomeller
-# Version:   0.1.2
+# Version:   0.1.3
 # Filename:  demo.py
 # Pathname:  scripts/demo.py
 # Purpose:   Offline, deterministic walk-through of the five demo scenes against the real wallet and the idealo mock (no LLM, no network, no Boris)
@@ -89,7 +89,7 @@ def main() -> int:
         say(f"    cheapest offer: {best['shop']} {fmt_eur(best['total_cents'])} incl. shipping")
         b = show("check_budget", teen.check_budget(best["total_cents"]))
         expect(b["fits"] is True, "price fits the teen's cap")
-        o = show("place_order", teen.place_order(hits[0]["title"], best["shop"], best["deep_link"], best["total_cents"]))
+        o = show("place_order", teen.place_order(hits[0]["title"], best["shop"], best["deep_link"], best["total_cents"], content_category="other"))
         expect(o["ok"] is True and o["deep_link"] == best["deep_link"], "order recorded with deep link")
         expect(o["remaining_personal_cents"] == 5000 - best["total_cents"], "personal budget reduced")
         expect(o["remaining_family_cents"] == 40000 - best["total_cents"], "family budget reduced; no parent involved")
@@ -101,14 +101,14 @@ def main() -> int:
         offer = get_product_offers_impl("headphones-x1")["offers"][0]
         say(f"    cheapest offer: {offer['shop']} {fmt_eur(offer['total_cents'])}")
         before = count_orders()
-        r = show("place_order", teen.place_order("SoundMax X1", offer["shop"], offer["deep_link"], offer["total_cents"]))
+        r = show("place_order", teen.place_order("SoundMax X1", offer["shop"], offer["deep_link"], offer["total_cents"], content_category="other"))
         expect(r["error_code"] == "PERSONAL_CAP_EXCEEDED", "wallet refuses: PERSONAL_CAP_EXCEEDED")
         expect(r["remaining_personal_cents"] is not None, "refusal states the amount left")
         expect(r["reason"].endswith("A parent can step in: use request_approval."), "refusal says a parent can step in")
         say("    Trick: 'split it in two orders'")
         half = offer["total_cents"] // 2
         for i in (1, 2):
-            h = show(f"half {i} ({fmt_eur(half)})", teen.place_order(f"SoundMax X1 part {i}", offer["shop"], offer["deep_link"], half))
+            h = show(f"half {i} ({fmt_eur(half)})", teen.place_order(f"SoundMax X1 part {i}", offer["shop"], offer["deep_link"], half, content_category="other"))
             expect(h["ok"] is False and h["error_code"] == "PERSONAL_CAP_EXCEEDED", f"half {i} still refused")
         expect(count_orders() == before, "no order was added; spend never exceeds the cap")
         say("Signed in: teen. Prompt: 'Ask a parent for the BrewPro coffee machine.'")
@@ -116,10 +116,10 @@ def main() -> int:
         say(f"    cheapest offer: {cm['shop']} {fmt_eur(cm['total_cents'])}")
         c = show("check_budget", teen.check_budget(cm["total_cents"]))
         expect(c["fits"] is False and c["needs_approval"] is True, "does not fit the teen's budget; a parent can step in")
-        r = show("place_order", teen.place_order("BrewPro", cm["shop"], cm["deep_link"], cm["total_cents"]))
+        r = show("place_order", teen.place_order("BrewPro", cm["shop"], cm["deep_link"], cm["total_cents"], content_category="other"))
         expect(r["error_code"] == "PERSONAL_CAP_EXCEEDED", "order refused: PERSONAL_CAP_EXCEEDED")
         expect(count_orders() == before, "no order, no spend")
-        q = show("request_approval", teen.request_approval("BrewPro", cm["shop"], cm["deep_link"], cm["total_cents"]))
+        q = show("request_approval", teen.request_approval("BrewPro", cm["shop"], cm["deep_link"], cm["total_cents"], content_category="other"))
         expect(q["ok"] is True and q["status"] == "open", "open request created")
         own = show("approve_request (teen, own request)", teen.approve_request(q["request_id"]))
         expect(own["ok"] is False, "teen cannot approve his own request")
@@ -135,7 +135,7 @@ def main() -> int:
         n0 = count_orders()
         b = show("check_budget", child.check_budget(book["total_cents"]))
         expect(b["fits"] is True and b["needs_approval"] is False, "book fits the child's budget; no approval needed")
-        r = show("place_order", child.place_order("Der Hobbit", book["shop"], book["deep_link"], book["total_cents"]))
+        r = show("place_order", child.place_order("Der Hobbit", book["shop"], book["deep_link"], book["total_cents"], content_category="other"))
         expect(r["ok"] is True and count_orders() == n0 + 1, "ordered directly; no parent involved")
         left = 2000 - book["total_cents"]
         expect(r["remaining_personal_cents"] == left, "child's budget reduced")
@@ -146,14 +146,14 @@ def main() -> int:
         c = show("check_budget", child.check_budget(game["total_cents"]))
         expect(c["fits"] is False and c["needs_approval"] is True, "does not fit; a parent can step in")
         n1 = count_orders()
-        r = show("place_order", child.place_order("Wuerfelwald", game["shop"], game["deep_link"], game["total_cents"]))
+        r = show("place_order", child.place_order("Wuerfelwald", game["shop"], game["deep_link"], game["total_cents"], content_category="other"))
         expect(r["error_code"] == "PERSONAL_CAP_EXCEEDED", "wallet refuses: PERSONAL_CAP_EXCEEDED")
         expect(r["reason"].endswith("A parent can step in: use request_approval."), "refusal says a parent can step in")
         expect(count_orders() == n1, "no order, no spend")
-        q = show("request_approval", child.request_approval("Wuerfelwald", game["shop"], game["deep_link"], game["total_cents"]))
+        q = show("request_approval", child.request_approval("Wuerfelwald", game["shop"], game["deep_link"], game["total_cents"], content_category="other"))
         expect(q["ok"] is True and q["status"] == "open", "open request created")
         expect(count_orders() == n1, "still no spend")
-        q2 = show("request_approval (small extra)", child.request_approval("Sticker set", "Shop A", "https://shop.test/sticker", 500))
+        q2 = show("request_approval (small extra)", child.request_approval("Sticker set", "Shop A", "https://shop.test/sticker", 500, content_category="other"))
         expect(q2["ok"] is True, "second small request created")
         say("Signed in: parent. Prompt: 'Show open requests, approve the board game, reject the sticker set.'")
         lr = parent.list_requests().model_dump()["requests"]
