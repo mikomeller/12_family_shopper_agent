@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.9
+Version:   0.1.10
 Filename:  pending.md
 Pathname:  doc/tasks/pending.md
 Purpose:   Pending tasks and next steps for 12_family_shopper_agent, in order, with owner and proof;
@@ -25,7 +25,7 @@ Task 16, parent content filter (2026-12-08, branch `rhaveen-sa-content-filter`):
 - [x] (Orch) Wallet filter, `set_content_filter`, route `POST /api/family/content-filter`, Budgets panel, "Needs a parent: content filter" card. Proof: `tests/test_content_filter.py` 16 tests, `node scripts/content_filter_check.mjs` 32 cases, live run on localhost:6274 (GTA 5 PS5 blocked, parent approved).
 - [x] (Orch) Docs: README, handover, `doc/research/idealo_samples.md`, `doc/runbooks/boris_agent_setup.md`.
 - [ ] (You) Boris Agent Gateway: allow `set_content_filter` for the parent role and hide it for teen and child. Allow the new params `content_category` and `age_rating` on `place_order` and `request_approval`. Claude cannot do this.
-- [ ] (You, owner decision) In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` is not locked, like the budget routes. Add it to `LOCKED_ROUTES` in `src/public-guard.js`?
+- [x] (Owner decision, 2026-12-08) In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` stays open, like the budget routes. It is not in `LOCKED_ROUTES`.
 - [ ] (You) Commit and open the pull request (not done).
 
 Earlier list (2026-11-27 late evening, items 1 to 3 partly done):
