@@ -479,5 +479,4 @@ Risks and limits:
   carries USK/PEGI or "unter 18" text. Rated items are still caught.
 - Search results are not filtered. GTA 6 is offered to Teen and routed to a parent at order time (owner's choice).
 - Extra idealo calls: none; `verifyLiveOffer` already calls `get_product_details`.
-- Depends on PR #88 (`src/idealo-price.js`). Branch `rhaveen-sa-content-filter` is stacked on `rhaveen-sa-trustboris`; its PR
-  goes up after #88 merges.
+- Builds on PR #88 (`src/idealo-price.js`, merged 2026-12-08). Branch `rhaveen-sa-content-filter` starts from `main` after #88.
