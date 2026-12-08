@@ -1,5 +1,5 @@
 // Author:    mikomeller, rhaveen-sa
-// Version:   0.1.1
+// Version:   0.1.2
 // Filename:  idealo-oauth.js
 // Pathname:  src/idealo-oauth.js
 // Purpose:   idealo MCP sign-in (OAuth, callback on localhost:6274) and the token store. IDEALO_OAUTH_FILE moves the store
@@ -23,6 +23,9 @@ function describeConnectionIssue(error) {
   const message = String(error?.message || error || "Connection could not be verified.");
   if (error?.status === 403 || /\b403\b|Forbidden/i.test(message)) {
     return "idealo returned 403 Forbidden while Family Shopper was checking MCP access. This does not identify the cause; this app uses its own OAuth client. Try Reconnect idealo, then contact mcp@idealo.de if the check still fails.";
+  }
+  if (/Limit Exceeded|rate limit|too many requests|\b429\b/i.test(message)) {
+    return "Live idealo prices are paused: idealo's daily limit is reached. The demo uses sample products until then.";
   }
   return `idealo sign-in could not be verified: ${message}`;
 }

@@ -1,6 +1,6 @@
 /*
 Author:    mikomeller, rodrigo, rhaveen-sa
-Version:   0.2.5
+Version:   0.2.6
 Filename:  styles.css
 Pathname:  web/styles.css
 Purpose:   Styles of the Family Shopper web app in the "Rings" design (same system as pitch/pitch.html and doc/design/website_design.md):
@@ -103,6 +103,7 @@ h1,h2{margin:0;letter-spacing:-.02em}h2{font-size:17px;font-weight:700}
 @media(prefers-reduced-motion:reduce){.thinking i,.thinking-step,.thinking-bar b,.sk-ring,.sk-lines b{animation:none}.thinking-bar b{width:100%;opacity:.5}}
 .status-area{min-height:8px}
 .error-note{display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bad-bg);color:var(--bad-ink);font-weight:600}
+.catalogue-note{display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bg);color:var(--muted);font-size:14px}
 .notice-note{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--ok-bg);color:var(--ok-ink);font-weight:600}
 .composer{margin-top:12px;background:var(--surface);border-radius:24px;padding:14px 16px;box-shadow:var(--shadow)}
 .composer-label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:6px}

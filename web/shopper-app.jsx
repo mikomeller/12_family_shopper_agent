@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.11
+Version:   0.2.12
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -560,6 +560,7 @@ export default function ShopperApp() {
   const [authorizationUrl, setAuthorizationUrl] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [catalogueNote, setCatalogueNote] = useState("");
   // the toast is sticky: clear it after a few seconds so it does not cover the offers (most visible on a phone)
   useEffect(() => {
     if (!notice) return undefined;
@@ -756,7 +757,10 @@ export default function ShopperApp() {
         setWalletVia(authState.walletVia || "");
         setCatalogue(authState.catalogue || "");
         setIdealoCredentialsSaved(Boolean(authState.credentialsSaved));
-        if (authState.error) setError(authState.error);
+        // idealo's daily limit is not a fault of the app: a calm note, not a red alert.
+        const paused = /^Live idealo prices are paused/.test(authState.error || "");
+        setCatalogueNote(paused ? authState.error : "");
+        if (authState.error && !paused) setError(authState.error);
       }
       return true;
     } catch (err) {
@@ -1002,7 +1006,7 @@ export default function ShopperApp() {
           </div>
 
           <div className="status-area" aria-live="polite">
-            {error && <div className="error-note" role="alert"><Icon name="info" size={16} />{error}</div>}
+            {catalogueNote && !error && <div className="catalogue-note" role="status"><Icon name="info" size={16} />{catalogueNote}</div>}{error && <div className="error-note" role="alert"><Icon name="info" size={16} />{error}</div>}
           </div>
           {authorizationUrl && !idealoConnected && <div className="connect-note"><div><strong>Finish connecting idealo</strong><span>Sign in in idealo’s secure window, then return here.</span></div><a href={authorizationUrl} target="_blank" rel="noreferrer">Continue to idealo <Icon name="arrow" size={15} /></a></div>}
           <form className="composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
