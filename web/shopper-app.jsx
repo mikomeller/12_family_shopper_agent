@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.8
+Version:   0.2.9
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -1046,7 +1046,7 @@ export default function ShopperApp() {
           <button className="modal-close" type="button" onClick={() => setLlmOpen(false)} disabled={llmSaving} aria-label="Close">×</button>
           <div className="modal-eyebrow">MODEL PROVIDER</div>
           <h2 id="llm-modal-title">Bring your own model</h2>
-          <p>Active: {llmInfo.providers.find((p) => p.id === llmInfo.active.providerId)?.label} · {llmInfo.active.model || "no model"} · {llmInfo.active.hasKey ? `key ends in ••••${llmInfo.active.keyLast4}` : "no key (sample catalogue)"}</p>
+          <p>Active: {llmInfo.providers.find((p) => p.id === llmInfo.active.providerId)?.label} · {llmInfo.active.model || "no model"} · {llmInfo.active.hasKey ? `key ends in ••••${llmInfo.active.keyLast4}` : "no key"}</p>
           <form onSubmit={saveLlm}>
             <label htmlFor="llm-provider">Provider</label>
             <select id="llm-provider" value={llmForm.providerId} onChange={(event) => fillLlmForm(llmInfo, event.target.value)}>{llmInfo.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>

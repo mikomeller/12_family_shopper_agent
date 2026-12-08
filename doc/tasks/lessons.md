@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller
-Version:   0.1.13
+Version:   0.1.14
 Filename:  lessons.md
 Pathname:  doc/tasks/lessons.md
 Purpose:   Lessons learned and the rules that prevent repeating mistakes; review at the start of every session
@@ -107,3 +107,7 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   scroll box inside the page scroll, replies were indented so prices wrapped, and the "Done" toast never cleared.
   *Rule:* before a UI PR, check the app at 390 px width (an iframe of that width works when Chrome cannot resize) and at
   desktop width. No sticky bars and no nested scroll areas on a phone.
+- **2026-12-08 — "No payment was made." stayed visible after the label cleanup (Task 12).** I checked the UI, skill, tool text
+  and the built bundle, but not the messages the server builds at runtime (`src/server.js` order result).
+  *Rule:* a wording cleanup greps `src/`, `web/` and `skills/` for the words, and checks one real result of each changed flow
+  in the running app (order, refusal, approval), not only the static bundle.
