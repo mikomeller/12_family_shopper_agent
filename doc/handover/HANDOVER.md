@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.16
+Version:   0.1.17
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -73,8 +73,8 @@ Branch `rhaveen-sa-content-filter`. Not committed when this note was written.
 - **Human step (Claude cannot do it).** In the TrustBoris Agent Gateway: allow the new tool `set_content_filter` for the parent role and hide it
   for teen and child. Allow the new params `content_category` and `age_rating` on `place_order` and `request_approval`.
   See `doc/runbooks/boris_agent_setup.md` section D. Not done, unverified.
-- **Open owner decision.** In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` is not locked, like the budget routes.
-  Option: add it to `LOCKED_ROUTES` in `src/public-guard.js`.
+- **Owner decision (2026-12-08).** In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` stays open,
+  like the budget routes. Visitors can try the parent setting; the demo reset restores the defaults.
 - **Limits.** Tobacco has no idealo category ID, so tobacco is not detected by category. "für Erwachsene" is not read as 18.
 
 ## Update 2026-12-08 (rhaveen-sa)

@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.21
+Version:   0.1.22
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -486,8 +486,8 @@ Results (2026-12-08):
   prices wrapped. Fixed in `web/styles.css` (<= 640 px block) and `web/shopper-app.jsx` (toast clears after 5 s; story scroll
   works without the inner chat scroll). Checked in Chrome in a 390 px frame; page width 375 px, no sideways scroll.
 - Open: the TrustBoris Agent Gateway must allow `set_content_filter` (parent) and the new params (human step).
-- Open (owner decision): lock `POST /api/family/content-filter` in the public demo (`LOCKED_ROUTES`)? Budget routes are not
-  locked today, so it is open for now.
+- Decided (owner, 2026-12-08): `POST /api/family/content-filter` stays open in the public demo, like the budget routes.
+  Visitors can try the parent setting; the demo reset restores the defaults.
 
 Trust boundary (for the reviewer): the wallet trusts its caller (the Node server) for content facts, as it already does for the
 price. The model never calls the wallet directly in the web app; eval drivers do, as test clients. A missing value counts as unknown.
