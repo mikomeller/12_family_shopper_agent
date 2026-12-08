@@ -1,0 +1,110 @@
+<!doctype html>
+<!--
+Author:    rhaveen-sa
+Version:   0.1.1
+Filename:  index.html
+Pathname:  pitch/site/index.html
+Purpose:   GitHub Pages home: the product with real screenshots, plus Open Graph tags so a shared link
+           (LinkedIn, X, Slack) shows the product card. Deck moved to /pitch.html. Published by .github/workflows/pages.yml.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Shopper Agent: pocket money with guardrails</title>
+<meta name="description" content="A shopping agent for the whole family. It compares idealo offers. The family wallet decides what fits each budget.">
+<link rel="canonical" href="https://mikomeller.github.io/12_family_shopper_agent/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Family Shopper Agent">
+<meta property="og:title" content="Family Shopper Agent: pocket money with guardrails">
+<meta property="og:description" content="A shopping agent for the whole family. It compares idealo offers. The family wallet decides what fits each budget.">
+<meta property="og:url" content="https://mikomeller.github.io/12_family_shopper_agent/">
+<meta property="og:image" content="https://mikomeller.github.io/12_family_shopper_agent/img/social_card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Family Shopper app after the guided story: three orders, two approved by a parent">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikomeller.github.io/12_family_shopper_agent/img/social_card.png">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;line-height:1.5}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600}
+.ring{width:24px;height:24px;border-radius:50%;border:4px solid #34c759;border-right-color:#0a84ff;border-bottom-color:#ff9f0a}
+nav .links a{margin-left:22px;color:#a1a1a6;text-decoration:none;font-size:15px}
+nav .links a:hover{color:#f5f5f7}
+header{padding:56px 0 40px;max-width:760px}
+h1{font-size:clamp(40px,7vw,72px);line-height:1.03;letter-spacing:-2px;font-weight:700}
+h1 span{background:linear-gradient(90deg,#34c759,#0a84ff,#ff9f0a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:21px;color:#a1a1a6;margin-top:22px}
+.cta{margin-top:30px;display:flex;gap:12px;flex-wrap:wrap}
+.btn{padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:16px}
+.primary{background:#0a84ff;color:#fff}
+.ghost{border:1px solid #3a3a3c}
+figure{margin:24px 0 0}
+figure img{width:100%;border-radius:18px;border:1px solid #2c2c2e;box-shadow:0 30px 90px rgba(10,132,255,.18);display:block}
+figcaption{color:#6e6e73;font-size:14px;margin-top:12px}
+h2{font-size:32px;letter-spacing:-.6px;margin:88px 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:#1c1c1e;border-radius:18px;padding:24px}
+.card b{display:block;font-size:18px;margin-bottom:6px}
+.card p{color:#a1a1a6;font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:12px 10px;border-bottom:1px solid #2c2c2e}
+th{color:#6e6e73;font-weight:500;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+footer{color:#6e6e73;font-size:14px;padding:80px 0 48px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="brand"><div class="ring"></div>Family Shopper</div>
+  <div class="links"><a href="pitch.html">Pitch deck</a><a href="https://github.com/mikomeller/12_family_shopper_agent">GitHub</a></div>
+</nav>
+
+<header>
+  <h1>Pocket money with <span>guardrails</span></h1>
+  <p class="lead">A shopping agent for the whole family. It searches idealo and compares shops.
+  Teen and child order on their own, up to their monthly budget. Above it, a parent steps in.
+  Nobody spends more than the family allows.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/mikomeller/12_family_shopper_agent">See the code on GitHub</a>
+    <a class="btn ghost" href="pitch.html">Pitch deck</a>
+  </div>
+</header>
+
+<figure>
+  <img src="img/demo_story_finished.png" alt="The app after the guided story: a table of three cases, the decision trail and the family budgets" width="1440" height="913">
+  <figcaption>The guided story, finished. One order fits the child's budget. Two go above a budget, the wallet refuses them, and a parent approves.</figcaption>
+</figure>
+
+<h2>What the agent may do alone</h2>
+<table>
+  <tr><th>Who</th><th>Alone</th><th>Limit per month</th></tr>
+  <tr><td><span class="dot" style="background:#0a84ff"></span>Teen</td><td>Searches, compares and orders up to the budget</td><td>50 €</td></tr>
+  <tr><td><span class="dot" style="background:#34c759"></span>Child</td><td>Searches, compares and orders up to the budget</td><td>20 €</td></tr>
+  <tr><td><span class="dot" style="background:#ff9f0a"></span>Parent</td><td>Approves or rejects requests, sets the limits</td><td>Family limit</td></tr>
+  <tr><td>Whole family</td><td>All orders together</td><td>400 €</td></tr>
+</table>
+
+<h2>Above the budget, a parent steps in</h2>
+<figure>
+  <img src="img/demo_parent_steps_in.png" alt="A child asks for a board game above the budget. The decision trail shows the refusal and the request to a parent" width="1440" height="913" loading="lazy">
+  <figcaption>The child asks for a board game. The cheapest offer is above the budget, so the wallet refuses. The child asks a parent.</figcaption>
+</figure>
+
+<h2>How it stays safe</h2>
+<div class="grid">
+  <div class="card"><b>Limits in the wallet, not in the prompt</b><p>Every order goes through the Family Wallet MCP. It checks the limit and writes the order in one database step, whatever the model asks.</p></div>
+  <div class="card"><b>The server checks every price</b><p>The model only names what to buy. The server looks up the price, shop and link itself.</p></div>
+  <div class="card"><b>A trust layer in front</b><p>The Affinidi TrustBoris gateways carry the model calls and the wallet calls, and need the project key.</p></div>
+  <div class="card"><b>Every "no" explains itself</b><p>What was refused, why, and how much is left this month.</p></div>
+</div>
+
+<footer>Built for the AI Agents Berlin hackathon, Affinidi TrustBoris challenge. Product data from the official idealo MCP.</footer>
+</div>
+</body>
+</html>

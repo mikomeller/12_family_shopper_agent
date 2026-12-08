@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.17
+Version:   0.1.18
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -308,3 +308,19 @@ flowchart LR
 - [ ] Deploy: clone `main`, build, `.env` over SSH, OWNER: `boris login --device` and `--new-code` confirmation, `up -d` with profile `https`
 - [ ] Proof on the live link: page 200, locked routes 403, headers, `/api/idealo/status`, story replay
 - Risks: static IPv4 may cost about 3.65 USD/month (not verified for the free tier); 1 GB RAM (swap); TrustBoris credit 4.66 USD left; the new tunnel code disconnects grokbot's tunnel.
+
+## Task 14 — Project site shows the product, link previews show a screenshot (2026-12-08, rhaveen-sa)
+Owner asked: a shared link (LinkedIn) shows the product, not a generic card; the README shows the demo working.
+
+```mermaid
+flowchart LR
+  L[LinkedIn post] -->|reads og:image| P[Pages root: pitch/site/index.html]
+  P --> I[img/social_card.png 1200x630]
+  P --> D[/pitch.html: the deck/]
+  R[README] --> S[img/demo_story_finished.png]
+```
+- [x] Real screenshots from the guided story (`story_replay.mjs`, offline mode, built UI) and a 1200x630 card
+- [x] `pitch/site/index.html` with Open Graph and Twitter tags; deck moves to `/pitch.html`; `pages.yml` copies both
+- [x] README: screenshot at the top, links to the site and the deck
+- [ ] After the merge: Pages deploy, then check the tags on the live URL and refresh LinkedIn's cache (Post Inspector)
+- [ ] Repo admin (mikomeller): Settings > Social preview > upload `pitch/site/img/social_card.png` (for github.com links; needs admin)
