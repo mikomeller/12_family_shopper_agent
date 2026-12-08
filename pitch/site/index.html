@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
 Author:    rhaveen-sa
-Version:   0.1.6
+Version:   0.1.7
 Filename:  index.html
 Pathname:  pitch/site/index.html
 Purpose:   GitHub Pages home: the product with real screenshots, plus Open Graph tags so a shared link
@@ -51,6 +51,7 @@ figure{margin:24px 0 0}
 .demo .bar span{width:11px;height:11px;border-radius:50%;background:#3a3a3c}
 .demo .bar em{margin-left:10px;font-style:normal;font-size:13px;color:#6e6e73}
 .demo video{display:block;width:100%;height:auto;aspect-ratio:1280/800;background:#000}
+.demo.phone .frame{max-width:min(100%,calc(78vh * 390 / 844));margin:0 auto}.demo.phone video{aspect-ratio:390/844}
 .demo figcaption{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .btn.small{padding:8px 16px;font-size:14px;color:#fff;white-space:nowrap}
 figure img{width:100%;height:auto;border-radius:18px;border:1px solid #2c2c2e;box-shadow:0 30px 90px rgba(10,132,255,.18);display:block}
@@ -123,6 +124,12 @@ footer{color:#6e6e73;font-size:14px;padding:80px 0 48px}
 (() => {
   const v = document.getElementById("story");
   if (!v) return;
+  // Phones get a portrait recording of the phone layout, so the app is readable at phone width.
+  if (matchMedia("(max-width: 640px)").matches) {
+    v.closest(".demo").classList.add("phone");
+    v.width = 390; v.height = 844;
+    v.poster = "img/demo_gta6_phone_poster.jpg"; v.src = "img/demo_gta6_phone.mp4";
+  }
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.controls = true; return; }
   new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => { v.controls = true; }); else v.pause(); }, { threshold: 0.3 }).observe(v);
 })();
