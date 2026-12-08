@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.8
+// Version:   0.1.9
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -151,7 +151,7 @@ async function recordMockPurchase(input) {
     return fail(400, `Not recorded: ${result.reason}`);
   }
   const purchase = { id: `order-${result.order_id}`, member: displayName(memberId), productName: order.product_name, priceEur: eur(order.price_cents), productUrl: order.deep_link, shop: order.shop, pendingApproval: false };
-  const message = `Order recorded for ${displayName(memberId)}: ${purchase.productName} at ${euro(purchase.priceEur)}. ${euro(eur(result.remaining_personal_cents ?? result.remaining_family_cents))} remains this month. No payment was made.`;
+  const message = `Order recorded for ${displayName(memberId)}: ${purchase.productName} at ${euro(purchase.priceEur)}. ${euro(eur(result.remaining_personal_cents ?? result.remaining_family_cents))} remains this month.`;
   return { ok: true, message: verdict ? `${message} Discount check: ${verdict}.` : message, purchase, ...(verdict ? { verdict } : {}), ...(priceVerified ? {} : { priceVerified: false }) };
 }
 
