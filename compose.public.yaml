@@ -1,5 +1,5 @@
 # Author:    rhaveen-sa
-# Version:   0.1.4
+# Version:   0.1.5
 # Filename:  compose.public.yaml
 # Pathname:  compose.public.yaml
 # Purpose:   Always-on public demo on one small VM: app (port 8080), wallet (loopback only), the TrustBoris tunnel
@@ -68,11 +68,13 @@ services:
       WALLET_DB: /data/wallet.sqlite
       NODE_ENV: production
       WALLET_VIA_BORIS: "1"
+      # idealo sign-in file on its own volume (app only). Empty volume = mock catalogue. Runbook: deploy_public_vm.md, "Live idealo".
+      IDEALO_OAUTH_FILE: /idealo/idealo-oauth.json
       TRUST_PROXY: "${TRUST_PROXY:-1}"
       APP_ORIGINS: "${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN to the public https URL of the app}"
     # Default: this machine only. Set APP_BIND=0.0.0.0 only when the VM's own proxy must reach the app from outside.
     ports: ["${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"]
-    volumes: [wallet-data:/data]
+    volumes: [wallet-data:/data, idealo-auth:/idealo]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
       interval: 30s
@@ -101,5 +103,6 @@ services:
 
 volumes:
   wallet-data:
+  idealo-auth:
   boris-home:
   caddy-data:

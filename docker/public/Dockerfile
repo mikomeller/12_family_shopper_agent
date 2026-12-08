@@ -1,5 +1,5 @@
 # Author:    rhaveen-sa
-# Version:   0.1.1
+# Version:   0.1.2
 # Filename:  Dockerfile
 # Pathname:  docker/public/Dockerfile
 # Purpose:   Public demo image: built UI served by the Express server (no Vite dev server), PUBLIC_DEMO limits on,
@@ -24,7 +24,7 @@ COPY . .
 # Build the UI once, then drop the build tools from the image.
 RUN npm run build && npm prune --omit=dev && npm cache clean --force
 
-RUN useradd -m -u 10002 app && mkdir -p /data && chown -R app:app /data \
+RUN useradd -m -u 10002 app && mkdir -p /data /idealo && chown -R app:app /data /idealo && chmod 700 /idealo \
  && chmod -R a+rX /opt/uv-python /opt/venv /app
 USER app
 

@@ -2092,6 +2092,192 @@
      "price_cents": 1889
     }
    ]
+  },
+  {
+   "product_ref": "gta6-ps5",
+   "title": "Grand Theft Auto 6 (GTA 6) PS5",
+   "brand": "Rockstar Games",
+   "ean": "4261000000896",
+   "country": "DE",
+   "currency": "EUR",
+   "category": "gaming",
+   "content_category": "game",
+   "age_rating": 18,
+   "description": "Action-Adventure fuer PlayStation 5. USK-Freigabe: 18 Jahre. Abgabe an Personen unter 18 Jahren verboten.",
+   "advertised_was_cents": null,
+   "offers": [
+    {
+     "shop": "Spielekiste",
+     "price_cents": 7499,
+     "shipping_cents": 0,
+     "deep_link": "https://shop-spielekiste.example/gta6-ps5",
+     "delivery_days": 2,
+     "availability": "preorder"
+    },
+    {
+     "shop": "Bitbude24",
+     "price_cents": 7799,
+     "shipping_cents": 0,
+     "deep_link": "https://shop-bitbude24.example/gta6-ps5",
+     "delivery_days": 1,
+     "availability": "preorder"
+    },
+    {
+     "shop": "Technikwiese",
+     "price_cents": 7599,
+     "shipping_cents": 499,
+     "deep_link": "https://shop-technikwiese.example/gta6-ps5",
+     "delivery_days": 3,
+     "availability": "preorder"
+    },
+    {
+     "shop": "Konsolenecke",
+     "price_cents": 7999,
+     "shipping_cents": 0,
+     "deep_link": "https://shop-konsolenecke.example/gta6-ps5",
+     "delivery_days": 2,
+     "availability": "preorder"
+    }
+   ],
+   "history": [
+    {
+     "days_ago": 1,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 2,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 3,
+     "price_cents": 7549
+    },
+    {
+     "days_ago": 4,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 5,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 6,
+     "price_cents": 7549
+    },
+    {
+     "days_ago": 7,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 8,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 9,
+     "price_cents": 7549
+    },
+    {
+     "days_ago": 10,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 11,
+     "price_cents": 7499
+    },
+    {
+     "days_ago": 12,
+     "price_cents": 7549
+    }
+   ]
+  },
+  {
+   "product_ref": "whisky-12",
+   "title": "Glen Talan 12 Jahre Single Malt Whisky 0,7 l",
+   "brand": "Glen Talan",
+   "ean": "4261000000902",
+   "country": "DE",
+   "currency": "EUR",
+   "category": "spirits",
+   "content_category": "alcohol",
+   "age_rating": 18,
+   "description": "Schottischer Single Malt, 40 % vol. Abgabe an Personen unter 18 Jahren verboten.",
+   "advertised_was_cents": null,
+   "offers": [
+    {
+     "shop": "Fasskeller",
+     "price_cents": 2899,
+     "shipping_cents": 495,
+     "deep_link": "https://shop-fasskeller.example/glen-talan-12",
+     "delivery_days": 3,
+     "availability": "in_stock"
+    },
+    {
+     "shop": "Genusshafen",
+     "price_cents": 3199,
+     "shipping_cents": 0,
+     "deep_link": "https://shop-genusshafen.example/glen-talan-12",
+     "delivery_days": 2,
+     "availability": "in_stock"
+    },
+    {
+     "shop": "Kleinkram24",
+     "price_cents": 3349,
+     "shipping_cents": 0,
+     "deep_link": "https://shop-kleinkram24.example/glen-talan-12",
+     "delivery_days": 4,
+     "availability": "in_stock"
+    }
+   ],
+   "history": [
+    {
+     "days_ago": 1,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 2,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 3,
+     "price_cents": 3249
+    },
+    {
+     "days_ago": 4,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 5,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 6,
+     "price_cents": 3249
+    },
+    {
+     "days_ago": 7,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 8,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 9,
+     "price_cents": 3249
+    },
+    {
+     "days_ago": 10,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 11,
+     "price_cents": 3199
+    },
+    {
+     "days_ago": 12,
+     "price_cents": 3249
+    }
+   ]
   }
  ]
 }

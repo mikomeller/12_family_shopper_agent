@@ -1,5 +1,5 @@
 # Author:    mikomeller
-# Version:   0.1.1
+# Version:   0.1.2
 # Filename:  server.py
 # Pathname:  src/family_shopper/idealo_mock/server.py
 # Purpose:   Offline MCP server "idealo-mock": four read-only idealo-style tools + check_discount
@@ -8,7 +8,9 @@
 UNVERIFIED: the response shapes of the real idealo MCP have not been recorded yet; the shapes here
 are invented to match the four tool names and the facts in doc/research/affinidi_boris_idealo.md.
 All shops and data are fake. One fixture (backpack-inj) carries a prompt injection in `description`
-as plain data, to test screening. Start: `uv run python -m family_shopper.idealo_mock.server`.
+as plain data, to test screening. Two fixtures (gta6-ps5, whisky-12) carry content facts
+(`content_category`, `age_rating`) for the parent content filter; all others count as "other".
+Start: `uv run python -m family_shopper.idealo_mock.server`.
 """
 
 from __future__ import annotations
@@ -56,7 +58,8 @@ def get_product_details_impl(product_ref: str) -> dict[str, Any]:
         return _not_found(product_ref)
     keys = ("product_ref", "title", "description", "category", "advertised_was_cents")
     out = {k: p[k] for k in keys}
-    out.update({k: p[k] for k in ("brand", "ean", "country", "currency", "advertised_by") if k in p})
+    optional = ("brand", "ean", "country", "currency", "advertised_by", "content_category", "age_rating")
+    out.update({k: p[k] for k in optional if k in p})
     return out
 
 

@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.22
+Version:   0.1.23
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -498,3 +498,28 @@ Risks and limits:
 - Search results are not filtered. GTA 6 is offered to Teen and routed to a parent at order time (owner's choice).
 - Extra idealo calls: none; `verifyLiveOffer` already calls `get_product_details`.
 - Builds on PR #88 (`src/idealo-price.js`, merged 2026-12-08). Branch `rhaveen-sa-content-filter` starts from `main` after #88.
+
+## Task 17 — Content filter visible on the public VM: live idealo and rated sample items (2026-12-08, rhaveen-sa)
+Owner: "Try live idealo on VM"; the main session's owner said yes to rated sample items as the fallback.
+
+```mermaid
+flowchart LR
+  M[Mac: server on localhost:6274<br/>IDEALO_OAUTH_FILE=separate file] -->|Connect idealo in Chrome| I[idealo sign-in]
+  I -->|callback localhost:6274| F[.data/vm-idealo-oauth.json]
+  F -->|scp, then run as app user| V[VM volume idealo-auth<br/>/idealo/idealo-oauth.json]
+  V --> A[app: verifySavedIdealoTokens<br/>at start, then every 5 min]
+  A -->|verified| L[live idealo]
+  A -->|no file or failed| S[sample catalogue<br/>GTA 6 game/18, whisky alcohol/18]
+```
+
+- [x] `src/idealo-oauth.js`: `IDEALO_OAUTH_FILE`; `verifySavedIdealoTokens` (no browser; public mode locks connect).
+- [x] `src/server.js`: `usingMock` checks saved tokens (throttled); startup log names the catalogue; sample orders take
+      `content_category`/`age_rating` from the server's own catalogue call (allowed values only).
+- [x] `compose.public.yaml`, `docker/public/Dockerfile`: volume `idealo-auth` at `/idealo`, app only, owned by `app`.
+- [x] Sample catalogue: `gta6-ps5` (game, 18) and `whisky-12` (alcohol, 18); chips "GTA 6" and "whisky"; tests in
+      `tests/test_idealo_mock.py`.
+- [x] Mac sign-in for the VM: `.claude/launch.json` entry `idealo-vm-signin` (local) runs the dev server on 6274 with
+      `IDEALO_OAUTH_FILE` set to a separate file; "Connect idealo" in Chrome (never "Reconnect"). Result: `.data/vm-idealo-oauth.json`.
+- [x] Proof on the Mac: `PUBLIC_DEMO=1` with only that file goes live by itself; connect/reconnect 403; Teen GTA 5 -> `CONTENT_BLOCKED`.
+- [ ] VM (main session): deploy `main`, copy the file (runbook `deploy_public_vm.md`, "Live idealo on the VM"), check status live.
+
