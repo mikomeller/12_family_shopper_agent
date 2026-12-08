@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.19
+Version:   0.1.20
 Filename:  README.md
 Pathname:  README.md
 Purpose:   Overview, structure and first-time setup of 12_family_shopper_agent
@@ -79,6 +79,17 @@ Parent / Teen / Child  →  web app (React + Node)  →  your LLM (OpenAI, Nebiu
 - Diagrams: [`doc/diagrams/family_buyer_architecture.mmd`](doc/diagrams/family_buyer_architecture.mmd),
   [`doc/diagrams/purchase_decision_sequence.mmd`](doc/diagrams/purchase_decision_sequence.mmd).
   Research: [`doc/research/affinidi_boris_idealo.md`](doc/research/affinidi_boris_idealo.md).
+
+## Parent content filter
+A parent can block product types and age ratings for a teen or a child. The Family Wallet MCP enforces it.
+- **Defaults.** Teen: max age 16. Child: max age 12. Both: alcohol, tobacco and adult are blocked. A parent is never filtered.
+- **Where to set it.** A parent opens the **Budgets** panel and picks the age and the blocked types. Other members see a read-only summary.
+  The route is `POST /api/family/content-filter`. The wallet tool is `set_content_filter` (parent only).
+- **What a blocked order does.** The wallet refuses it with `CONTENT_BLOCKED` or `CONTENT_UNKNOWN`, even inside the budget.
+  The UI shows "Needs a parent: content filter", the reason and an **Ask a parent** button. The parent sees the reason and can approve.
+- **Where the type and age come from.** The server reads them from idealo data that it fetched itself. The client and the model cannot set them.
+  If the server cannot read the type, the order is held for a teen or a child (fail closed).
+- Check: `uv run pytest tests/test_content_filter.py` (16 tests) and `node scripts/content_filter_check.mjs` (32 cases).
 
 ## Where TrustBoris fits
 The wallet keeps the money safe on its own. TrustBoris controls the agent around it:

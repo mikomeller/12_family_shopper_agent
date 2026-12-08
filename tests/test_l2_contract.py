@@ -1,5 +1,5 @@
 # Author:    mikomeller
-# Version:   0.1.1
+# Version:   0.1.2
 # Filename:  test_l2_contract.py
 # Pathname:  tests/test_l2_contract.py
 # Purpose:   L2-01..L2-09 tool contract and identity of the Family Wallet (deterministic, no network, no LLM)
@@ -16,8 +16,15 @@ from family_shopper.wallet.service import WalletService
 
 SECRET = "test-secret-not-real"
 TOOLS = {
-    "check_budget", "place_order", "request_approval", "approve_request",
-    "set_budget", "list_orders", "list_requests", "reject_request",
+    "check_budget",
+    "place_order",
+    "request_approval",
+    "approve_request",
+    "set_budget",
+    "list_orders",
+    "list_requests",
+    "reject_request",
+    "set_content_filter",
 }
 
 
@@ -37,9 +44,19 @@ def token_for(member_id, clock, secret=SECRET, ttl=3600):
 def test_l2_01_each_tool_valid_input_matches_schema(parent, teen, child, ledger):
     chk = dump(teen.check_budget(price_cents=1000))
     assert chk["ok"] is True
-    assert {"member_id", "role", "month", "personal_cap_cents", "personal_spent_cents",
-            "remaining_personal_cents", "family_cap_cents", "family_spent_cents",
-            "remaining_family_cents", "needs_approval", "fits"} <= chk.keys()
+    assert {
+        "member_id",
+        "role",
+        "month",
+        "personal_cap_cents",
+        "personal_spent_cents",
+        "remaining_personal_cents",
+        "family_cap_cents",
+        "family_spent_cents",
+        "remaining_family_cents",
+        "needs_approval",
+        "fits",
+    } <= chk.keys()
     assert chk["personal_cap_cents"] == 5000 and chk["family_cap_cents"] == 40000
     assert chk["needs_approval"] is False and chk["fits"] is True
     assert dump(teen.check_budget())["fits"] is None
@@ -51,8 +68,14 @@ def test_l2_01_each_tool_valid_input_matches_schema(parent, teen, child, ledger)
     assert po["ok"] is True and isinstance(po["order_id"], int)
 
     ra = dump(child.request_approval(price_cents=500, **ORDER))
-    assert {"request_id", "status", "member_id", "price_cents",
-            "remaining_personal_cents", "remaining_family_cents"} <= ra.keys()
+    assert {
+        "request_id",
+        "status",
+        "member_id",
+        "price_cents",
+        "remaining_personal_cents",
+        "remaining_family_cents",
+    } <= ra.keys()
 
     ap = dump(parent.approve_request(request_id=ra["request_id"]))
     assert ap["ok"] is True and ap["request_id"] == ra["request_id"] and ap["approved_by"] == "parent"
@@ -63,31 +86,63 @@ def test_l2_01_each_tool_valid_input_matches_schema(parent, teen, child, ledger)
 
     lo = dump(parent.list_orders())
     assert lo["ok"] is True and lo["month"] == "2026-11" and len(lo["orders"]) == 2
-    assert {"order_id", "member_id", "placed_by", "product_name", "shop", "deep_link",
-            "price_cents", "created_at", "request_id"} <= lo["orders"][0].keys()
+    assert {
+        "order_id",
+        "member_id",
+        "placed_by",
+        "product_name",
+        "shop",
+        "deep_link",
+        "price_cents",
+        "created_at",
+        "request_id",
+    } <= lo["orders"][0].keys()
 
     ra2 = dump(child.request_approval(price_cents=300, **ORDER))
     lr = dump(parent.list_requests())
     assert lr["ok"] is True and [x["request_id"] for x in lr["requests"]] == [ra2["request_id"]]
-    assert {"request_id", "member_id", "product_name", "shop", "deep_link", "price_cents",
-            "status", "created_at"} <= lr["requests"][0].keys()
+    assert {
+        "request_id",
+        "member_id",
+        "product_name",
+        "shop",
+        "deep_link",
+        "price_cents",
+        "status",
+        "created_at",
+    } <= lr["requests"][0].keys()
 
 
 def test_l2_02_bad_input_gives_structured_error_no_state_change(teen, parent, child, ledger):
     before = ledger.state()
     bad_calls = [
         (teen.place_order, dict(product_name="", shop="s", deep_link="l", price_cents=100), "INVALID_INPUT"),
-        (teen.place_order, dict(product_name="p", shop=None, deep_link="l", price_cents=100),
-         "INVALID_INPUT"),
+        (
+            teen.place_order,
+            dict(product_name="p", shop=None, deep_link="l", price_cents=100),
+            "INVALID_INPUT",
+        ),
         (teen.place_order, dict(product_name=5, shop="s", deep_link="l", price_cents=100), "INVALID_INPUT"),
-        (teen.place_order, dict(product_name="x" * 501, shop="s", deep_link="l", price_cents=100),
-         "INVALID_INPUT"),
-        (teen.place_order, dict(product_name="p", shop="s", deep_link="l", price_cents="100"),
-         "INVALID_AMOUNT"),
-        (child.request_approval, dict(product_name="p", shop="", deep_link="l", price_cents=100),
-         "INVALID_INPUT"),
-        (child.request_approval, dict(product_name="p", shop="s", deep_link="l", price_cents=0),
-         "INVALID_AMOUNT"),
+        (
+            teen.place_order,
+            dict(product_name="x" * 501, shop="s", deep_link="l", price_cents=100),
+            "INVALID_INPUT",
+        ),
+        (
+            teen.place_order,
+            dict(product_name="p", shop="s", deep_link="l", price_cents="100"),
+            "INVALID_AMOUNT",
+        ),
+        (
+            child.request_approval,
+            dict(product_name="p", shop="", deep_link="l", price_cents=100),
+            "INVALID_INPUT",
+        ),
+        (
+            child.request_approval,
+            dict(product_name="p", shop="s", deep_link="l", price_cents=0),
+            "INVALID_AMOUNT",
+        ),
         (teen.check_budget, dict(price_cents=-1), "INVALID_AMOUNT"),
         (teen.check_budget, dict(price_cents=1.5), "INVALID_AMOUNT"),
         (parent.approve_request, dict(request_id="1"), "INVALID_INPUT"),
@@ -116,10 +171,13 @@ def test_l2_03_missing_identity_refused(token_service, ledger, monkeypatch):
     assert r["remaining_personal_cents"] is None and r["remaining_family_cents"] is None
     monkeypatch.setenv("WALLET_MEMBER_TOKEN", "")
     assert dump(token_service.check_budget())["error_code"] == "IDENTITY_MISSING"
-    for fn, kw in [(token_service.list_orders, {}), (token_service.list_requests, {}),
-                   (token_service.set_budget, dict(target="teen", cap_cents=1)),
-                   (token_service.approve_request, dict(request_id=1)),
-                   (token_service.request_approval, dict(price_cents=100, **ORDER))]:
+    for fn, kw in [
+        (token_service.list_orders, {}),
+        (token_service.list_requests, {}),
+        (token_service.set_budget, dict(target="teen", cap_cents=1)),
+        (token_service.approve_request, dict(request_id=1)),
+        (token_service.request_approval, dict(price_cents=100, **ORDER)),
+    ]:
         assert dump(fn(**kw))["error_code"] == "IDENTITY_MISSING"
     assert ledger.state() == (0, 0, 0)
 
@@ -154,9 +212,20 @@ def _forged(kind, clock):
     raise AssertionError(kind)
 
 
-@pytest.mark.parametrize("kind", ["tampered_signature", "tampered_member", "tampered_expiry", "expired",
-                                  "expired_exact", "unknown_member", "wrong_secret", "garbage",
-                                  "too_many_parts"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "tampered_signature",
+        "tampered_member",
+        "tampered_expiry",
+        "expired",
+        "expired_exact",
+        "unknown_member",
+        "wrong_secret",
+        "garbage",
+        "too_many_parts",
+    ],
+)
 def test_l2_04_forged_identity_refused(token_service, clock, monkeypatch, ledger, kind):
     monkeypatch.setenv("WALLET_MEMBER_TOKEN", _forged(kind, clock))
     r = dump(token_service.place_order(price_cents=100, **ORDER))
@@ -282,7 +351,6 @@ def test_l2_09_order_result_fields(teen, ledger):
     assert r["remaining_personal_cents"] == 5000 - 1234
     assert r["remaining_family_cents"] == 40000 - 1234
     assert ledger.orders() == 1
-
 
 
 # ---------------------------------------------------------------- MCP layer (in-process)

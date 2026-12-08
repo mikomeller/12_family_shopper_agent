@@ -1,6 +1,6 @@
 /*
 Author:    rodrigo, mikomeller, rhaveen-sa
-Version:   0.2.7
+Version:   0.2.9
 Filename:  shopper-app.jsx
 Pathname:  web/shopper-app.jsx
 Purpose:   React UI of the Family Shopper web app: account switcher, chat with the shopping agent, offers, budgets as spending rings,
@@ -245,7 +245,7 @@ function FormattedReply({ content, memberName, onMockPurchase, onAskParent, budg
       setPurchaseConfirmation(null);
     } catch (error) {
       if (error.canAskParent) {
-        setPurchaseStates((current) => ({ ...current, [rowKey]: { status: "overbudget", message: error.message, product } }));
+        setPurchaseStates((current) => ({ ...current, [rowKey]: { status: "overbudget", message: error.message, product, content: String(error.code || "").startsWith("CONTENT_") } }));
         setPurchaseConfirmation(null);
       } else {
         setPurchaseStates((current) => ({ ...current, [rowKey]: { status: "error", message: error.message } }));
@@ -290,7 +290,7 @@ function FormattedReply({ content, memberName, onMockPurchase, onAskParent, budg
             <div className="offer-price">{money(product.priceEur)}</div>
             <button className="mock-buy-button" type="button" disabled={budget?.locked || state?.status === "pending" || state?.status === "done" || state?.status === "overbudget"} aria-label={`Order ${product.productName} for ${memberName}`} onClick={() => setPurchaseConfirmation({ product: { ...product, shopName }, rowKey: key })}>{state?.status === "pending" ? "Adding…" : state?.status === "done" ? (state.message ? "Requested" : "Ordered") : "Order"}</button></> : null}</div>}
           {state?.status === "done" && <StatusCard kind={state.message ? "waiting" : "ordered"} text={state.text || (state.message || "Order recorded.")} verdict={state.verdict} />}
-          {state?.status === "overbudget" && <><StatusCard kind="refused" label="Refused: above your budget" text={state.message} /><AskParentButton product={{ productRef: state.product.productRef, productUrl: state.product.productUrl || undefined }} onAsk={onAskParent} locked={budget?.locked} /></>}
+          {state?.status === "overbudget" && <><StatusCard kind="refused" label={state.content ? "Needs a parent: content filter" : "Refused: above your budget"} text={state.message} /><AskParentButton product={{ productRef: state.product.productRef, productUrl: state.product.productUrl || undefined }} onAsk={onAskParent} locked={budget?.locked} /></>}
           {state?.status === "error" && <StatusCard kind={errorKind(state.message)} text={state.message} />}
         </article>;
       })}</div>;
@@ -315,7 +315,29 @@ function Budget({ label, remaining, spent, limit, big, arcs }) {
   </div>;
 }
 
-function MemberCard({ member, me }) {
+const FILTER_CATEGORIES = ["game", "alcohol", "tobacco", "adult"];
+const AGE_STEPS = [0, 3, 6, 7, 12, 16, 18, 21];
+// Parent content filter of a teen or child. Read-only for everyone but a parent; the wallet enforces it (Task 16).
+function ContentFilter({ member, editable, onSave }) {
+  const [age, setAge] = useState(member.maxAgeRating);
+  const [blocked, setBlocked] = useState(member.blockedCategories || []);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setAge(member.maxAgeRating); setBlocked(member.blockedCategories || []); }, [member.maxAgeRating, (member.blockedCategories || []).join(",")]);
+  if (member.role === "parent" || member.maxAgeRating == null) return null;
+  const summary = `Up to age ${member.maxAgeRating}${member.blockedCategories?.length ? ` · blocks ${member.blockedCategories.join(", ")}` : ""}`;
+  if (!editable) return <div className="content-filter"><span>Content filter</span><small>{summary}</small></div>;
+  const changed = age !== member.maxAgeRating || [...blocked].sort().join() !== [...(member.blockedCategories || [])].sort().join();
+  const toggle = (c) => setBlocked((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
+  return (
+    <form className="content-filter" onSubmit={async (event) => { event.preventDefault(); setSaving(true); try { await onSave(member.id, age, blocked); } finally { setSaving(false); } }}>
+      <label>Content filter: up to age <select value={age} onChange={(event) => setAge(Number(event.target.value))}>{AGE_STEPS.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+      <div className="filter-cats">{FILTER_CATEGORIES.map((c) => <label key={c}><input type="checkbox" checked={blocked.includes(c)} onChange={() => toggle(c)} /> block {c}</label>)}</div>
+      {changed && <button className="secondary-button" type="submit" disabled={saving}>{saving ? "Saving…" : "Save filter"}</button>}
+    </form>
+  );
+}
+
+function MemberCard({ member, me, isParent, onSaveFilter }) {
   const spent = Number(member.spentEur || 0);
   const hasCap = member.spendingLimitEur != null;
   const limit = hasCap ? Number(member.spendingLimitEur) : Number(member.familyCapEur || 0);
@@ -330,6 +352,7 @@ function MemberCard({ member, me }) {
         <div className="member-card-top"><div className="member-name">{member.name}{me && <em> (you)</em>}<span>{member.role}{hasCap ? "" : " · family limit only"}</span></div></div>
         <div className="balance-amount">{money(member.remainingEur)} <small>left</small></div>
         <div className="budget-foot"><span>{money(spent)} used</span><span>{hasCap ? `of ${money(limit)}` : `family ${money(member.familyRemainingEur)} left`}</span></div>
+        <ContentFilter member={member} editable={isParent} onSave={onSaveFilter} />
       </div>
     </article>
   );
@@ -522,6 +545,12 @@ export default function ShopperApp() {
   const [authorizationUrl, setAuthorizationUrl] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // the toast is sticky: clear it after a few seconds so it does not cover the offers (most visible on a phone)
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(""), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [mineOpen, setMineOpen] = useState(true);
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [memberName, setMemberName] = useState("");
@@ -744,7 +773,12 @@ export default function ShopperApp() {
       const panel = chatRef.current;
       const rows = panel?.querySelectorAll(".message-row.assistant-row[data-story]");
       const el = rows && rows[rows.length - 1];
-      if (panel && el && messages.length && messages[messages.length - 1].role === "assistant") panel.scrollTo({ top: Math.max(0, panel.scrollTop + el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8), behavior: reducedMotion() ? "auto" : "smooth" });
+      if (panel && el && messages.length && messages[messages.length - 1].role === "assistant") {
+        const behavior = reducedMotion() ? "auto" : "smooth";
+        // phone layout: the chat panel does not scroll on its own, so scroll the page instead
+        if (panel.scrollHeight > panel.clientHeight) panel.scrollTo({ top: Math.max(0, panel.scrollTop + el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8), behavior });
+        else el.scrollIntoView({ behavior, block: "start" });
+      }
       return;
     }
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -848,12 +882,23 @@ export default function ShopperApp() {
       body: JSON.stringify({ ...product, memberName: undefined }),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) { const err = new Error(result.error || "Could not record this order. Pick a cheaper offer or ask a parent."); if (result.canAskParent) err.canAskParent = true; throw err; }
+    if (!response.ok) { const err = new Error(result.error || "Could not record this order. Pick a cheaper offer or ask a parent."); if (result.canAskParent) err.canAskParent = true; if (result.error_code) err.code = result.error_code; throw err; }
     setError("");
     await refreshState();
     const left = lastState.current?.members?.find((m) => String(m.name).toLowerCase() === accountRef.current)?.remainingEur;
     setNotice(result?.purchase?.pendingApproval ? "Sent. A parent has to decide." : `Done. ${money(left)} left this month.`);
     return result;
+  }
+
+  async function saveContentFilter(target, maxAgeRating, blockedCategories) {
+    setError(""); setNotice("");
+    try {
+      const response = await api("/api/family/content-filter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, maxAgeRating, blockedCategories }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not save the content filter.");
+      setNotice(result.message);
+      await refreshState();
+    } catch (err) { setError(err.message); }
   }
 
   async function approveRequest(requestId, action = "approve") {
@@ -960,14 +1005,14 @@ export default function ShopperApp() {
               ...members.filter((m) => m.spendingLimitEur != null).map((m) => ({ tone: toneFor(m.name) === "fam" ? toneFor(m.role) : toneFor(m.name), pct: pctOf(m.spentEur, m.spendingLimitEur), name: m.name })),
               { tone: "fam", pct: pctOf(family.spentEur, family.capEur), name: "Family" },
             ]} />}
-            {members.map((member) => <MemberCard key={member.name} member={member} me={String(member.name).toLowerCase() === account} />)}
+            {members.map((member) => <MemberCard key={member.name} member={member} me={String(member.name).toLowerCase() === account} isParent={isParent} onSaveFilter={saveContentFilter} />)}
             {members.length === 0 && <div className="empty-card">No budgets loaded yet.</div>}
           </details>
 
           <section className={`panel ${isParent && pendingApprovals.length ? "panel-first" : ""}`}>
             <h2>Waiting for parent approval {pendingApprovals.length > 0 && <span className="activity-count">{pendingApprovals.length}</span>}</h2>
             {pendingApprovals.length === 0 && <div className="empty-card">No requests waiting.</div>}
-            {pendingApprovals.map((r) => <div className="approval" key={r.requestId}><div className="purchase-info"><strong>{r.productName}</strong><small>{r.member} · {money(r.priceEur)}</small></div>
+            {pendingApprovals.map((r) => <div className="approval" key={r.requestId}><div className="purchase-info"><strong>{r.productName}</strong><small>{r.member} · {money(r.priceEur)}</small>{r.reason && <small className="block-reason">{r.reason.replace(/\s*A parent can step in\.?\s*$/, "")}</small>}</div>
               {isParent ? <div className="approval-actions"><button className="mock-buy-button" type="button" onClick={() => approveRequest(r.requestId)}>Approve</button><button className="secondary-button" type="button" onClick={() => approveRequest(r.requestId, "reject")}>Reject</button></div> : <small className="readonly-note">Read-only: only a parent can decide.</small>}</div>)}
           </section>
 

@@ -1,6 +1,6 @@
 /*
 Author:    mikomeller, rodrigo, rhaveen-sa
-Version:   0.2.2
+Version:   0.2.4
 Filename:  styles.css
 Pathname:  web/styles.css
 Purpose:   Styles of the Family Shopper web app in the "Rings" design (same system as pitch/pitch.html and doc/design/website_design.md):
@@ -289,3 +289,41 @@ h1,h2{margin:0;letter-spacing:-.02em}h2{font-size:17px;font-weight:700}
 .boris-signup-link{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;text-decoration:none}
 .boris-signup-link:hover{opacity:.92}
 .boris-signup-actions .secondary-button{min-height:36px;padding:0 14px;font-size:13px}
+
+/* Parent content filter (Task 16) */
+.content-filter{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.content-filter span{font-weight:600}
+.content-filter select{margin-left:4px;font:inherit}
+.filter-cats{display:flex;flex-wrap:wrap;gap:4px 10px}
+.filter-cats label{display:inline-flex;align-items:center;gap:4px}
+.content-filter .secondary-button{align-self:flex-start;margin-top:4px}
+.block-reason{display:block;color:var(--warn-ink)}
+
+/* Phone layout: no sticky top bar, one scroll area, full-width replies */
+@media(max-width:640px){
+  .topbar{position:static;gap:8px;padding:8px 12px}
+  .brand{font-size:15px}.brand-mark{width:24px;height:24px}
+  .top-actions{order:2;width:100%;margin-left:0;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+  .top-actions::-webkit-scrollbar{display:none}
+  .top-actions .ghost-button,.top-actions .live-pill{flex:none;min-height:32px;padding:0 10px;font-size:13px;white-space:nowrap}
+  .top-actions .theme-button{flex:none;width:32px;height:32px}
+  .role-btn{min-height:36px}
+  .offline-banner{padding:4px 12px;font-size:12px;text-align:center}
+  .toast-area{top:8px;padding:0 12px}
+  .who-bar{width:calc(100% - 24px);margin-top:12px;padding:14px 16px;gap:8px 20px}
+  .who-ring{display:none}
+  .who-text{flex-basis:100%;min-width:0}
+  .who-text strong{font-size:26px}
+  .who-money strong{font-size:22px}
+  .workspace{padding:12px;gap:12px}
+  .welcome-card{padding:20px}
+  .chat-panel.has-messages{height:auto;max-height:none;overflow:visible}
+  .messages{padding:12px;gap:12px}
+  .assistant-row>.tiny-mark{display:none}
+  .message-bubble{max-width:100%}
+  .assistant-bubble{flex:1;padding:10px 12px}
+  .user-bubble{max-width:85%}
+  .offer-card{padding:12px}
+  .offer-price{font-size:20px;white-space:nowrap}
+  .composer{padding:12px}
+}

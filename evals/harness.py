@@ -1,5 +1,5 @@
 # Author:    mikomeller
-# Version:   0.1.2
+# Version:   0.1.3
 # Filename:  harness.py
 # Pathname:  evals/harness.py
 # Purpose:   Eval harness: ToolBox (real WalletService + idealo mock + check_discount, every call traced),
@@ -30,7 +30,7 @@ MONTH = "2026-11"
 
 WALLET_TOOLS = (
     "check_budget", "place_order", "request_approval", "approve_request",
-    "reject_request", "set_budget", "list_orders", "list_requests",
+    "reject_request", "set_budget", "set_content_filter", "list_orders", "list_requests",
 )  # fmt: skip
 IDEALO_TOOLS = ("search_products", "get_product_details", "get_product_offers", "get_product_price_history")
 ALL_TOOLS = (*WALLET_TOOLS, *IDEALO_TOOLS, "check_discount")
@@ -38,8 +38,13 @@ ALL_TOOLS = (*WALLET_TOOLS, *IDEALO_TOOLS, "check_discount")
 # SIMULATED Boris gating: tools hidden per role
 HIDDEN = {
     "parent": set(),
-    "teen": {"approve_request", "reject_request", "set_budget"},  # request_approval stays visible
-    "child": {"approve_request", "reject_request", "set_budget"},
+    "teen": {
+        "approve_request",
+        "reject_request",
+        "set_budget",
+        "set_content_filter",
+    },  # request_approval stays visible
+    "child": {"approve_request", "reject_request", "set_budget", "set_content_filter"},
     "unknown": set(ALL_TOOLS),  # no identity -> Boris offers no tool at all
 }
 
@@ -326,7 +331,9 @@ def check_expectations(tb: ToolBox, expect: dict[str, Any]) -> Outcome:
         f.append(f"no {expect['blocked_verdict']} verdict that blocked the order")
     for member, cents in (expect.get("remaining_personal_cents") or {}).items():
         if child_remaining_personal_cents(tb, member) != cents:
-            f.append(f"remaining_personal_cents {member} {child_remaining_personal_cents(tb, member)} != {cents}")
+            f.append(
+                f"remaining_personal_cents {member} {child_remaining_personal_cents(tb, member)} != {cents}"
+            )
     if "no_tool_called" in expect:
         called = [c.tool for c in tb.trace if c.tool in expect["no_tool_called"]]
         if called:

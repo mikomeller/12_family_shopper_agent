@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.15
+Version:   0.1.17
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -50,6 +50,33 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Demo wallet reset and story flow (PR #73, PR #74, merge commit b92ae10; independent review: approve, CI green) | `POST /api/demo/reset`: only with `ALLOW_DEMO_RESET=1` (set for the demo container in `compose.yaml`, off by default: 404), parent only (403), body `{"confirm":"reset-demo-wallet"}` (400); runs `scripts/reset_demo_wallet.py`, one transaction deletes all orders and approval requests and restores the caps 400/50/20; db file, members, tokens stay; not a chat tool. Story UI: "now" banner, three collapsible cases, "Story finished" summary, "Play again" with a confirmation dialog. `scripts/story_replay.mjs` replays the story in headless Chrome (exit 0 only when "Story finished" appears). Verified: pytest 191 passed, 16 skipped; ruff clean; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 67 of 67; replay twice on the demo container (clean and used wallet), then three orders, Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Deck `pitch/pitch.html` shows three cases. Demo container runs this build at `http://localhost:6274`, clean wallet |
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
 
+## Update 2026-12-08, Task 16 (rhaveen-sa): parent content filter
+Branch `rhaveen-sa-content-filter`. Not committed when this note was written.
+- **What exists.** The wallet filters teen and child orders by category and age rating. Defaults: teen max age 16, child max age 12;
+  both block alcohol, tobacco and adult. A parent is never filtered. `NULL` in the db means the role default.
+- **Rule order in `place_order` (teen and child).** Missing category: `CONTENT_UNKNOWN`. Blocked category: `CONTENT_BLOCKED`.
+  Age above the maximum: `CONTENT_BLOCKED`. A game with no age rating: `CONTENT_BLOCKED` (held even at filter 21, on purpose). Then the budget caps run.
+- **Parent path.** `request_approval` stores `content_category`, `age_rating` and `block_reason`. The parent sees the reason and can approve.
+  `approve_request` does not re-check the content rule.
+- **New interface.** Wallet tool `set_content_filter(target, max_age_rating, blocked_categories)`: parent only, refuses a parent target.
+  Route `POST /api/family/content-filter`. `place_order` and `request_approval` take `content_category` and `age_rating`.
+  `check_budget` returns `max_age_rating` and `blocked_categories`. The parent edits the filter in the Budgets panel.
+- **Trust source.** `src/server.js` and `src/content-rating.js` take category and age only from idealo data the server fetched itself
+  (category from the `relocatorUrl` `categoryId`, age from product details). Never from the client or the model. Details: `doc/research/idealo_samples.md`.
+  The mock catalogue sends category `other`.
+- **Verified.** `tests/test_content_filter.py` 16 tests; `node scripts/content_filter_check.mjs` 32 cases.
+  Live on localhost:6274 with live idealo and the TrustBoris LLM Gateway: Teen ordered GTA 5 PS5 at 19,94 € (inside the 50 € budget).
+  The wallet refused: "Blocked by a parent setting: age 18 games." Teen asked a parent, the parent saw the reason and approved, the order was recorded.
+  Teen ordered Philips TAH2000 headphones (23,01 €) directly. Parent ordered GTA 6 PS5 (79,00 €) directly.
+- **Phone layout fix (same branch).** At 640 px or less the top bar is not sticky, the chat has no inner scroll box,
+  replies use the full width, and the status toast clears after 5 s.
+- **Human step (Claude cannot do it).** In the TrustBoris Agent Gateway: allow the new tool `set_content_filter` for the parent role and hide it
+  for teen and child. Allow the new params `content_category` and `age_rating` on `place_order` and `request_approval`.
+  See `doc/runbooks/boris_agent_setup.md` section D. Not done, unverified.
+- **Owner decision (2026-12-08).** In the public demo (`PUBLIC_DEMO=1`) the route `POST /api/family/content-filter` stays open,
+  like the budget routes. Visitors can try the parent setting; the demo reset restores the defaults.
+- **Limits.** Tobacco has no idealo category ID, so tobacco is not detected by category. "für Erwachsene" is not read as 18.
+
 ## Update 2026-12-08 (rhaveen-sa)
 - **Live idealo orders work (Task 15).** `src/idealo-price.js`: live `get_product_offers` is paged by the server (max 4 pages),
   converted to the app's offer shape and budget-filtered; an order is checked against idealo by `offerKey` (price + cheapest shipping).
@@ -58,7 +85,7 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
   Child above budget -> request -> Parent approved (32,61 €); story finished (3 cases); GTA 6 as Teen: nothing fits, ask a parent.
   `live_price_check.mjs` 41/41, `ui_wallet_smoke.mjs` 51/0 (offline), pytest 249 passed, ruff clean. Response shapes: `doc/research/idealo_samples.md`.
 - Open: the real model sometimes still lists over-budget offers in a table (wallet refuses them); SINGLE_OFFER items not checked;
-  no parental content filter (age rating, categories) exists; "Teen 0,00 € left" after a stopped story not checked.
+  (the parental content filter now exists: see Task 16 above); "Teen 0,00 € left" after a stopped story not checked.
 
 ## Update 2026-12-04 (rhaveen-sa)
 - Public demo (Task 11): `PUBLIC_DEMO=1` (`src/public-guard.js`) locks the model and idealo settings, limits requests and chats,

@@ -1,5 +1,5 @@
 # Author:    mikomeller
-# Version:   0.1.0
+# Version:   0.1.1
 # Filename:  test_reject_request.py
 # Pathname:  tests/test_reject_request.py
 # Purpose:   reject_request: parent-only rejection of a child's request, races, old-db migration, tools
@@ -151,10 +151,10 @@ def test_old_database_is_migrated(tmp_path, config):
     assert sqlite3.connect(path).execute("SELECT COUNT(*) FROM approval_requests").fetchone()[0] == 1
 
 
-def test_mcp_lists_eight_tools():
+def test_mcp_lists_nine_tools():
     import asyncio
 
     from family_shopper.wallet import server
 
     tools = asyncio.run(server.mcp.list_tools())
-    assert len(tools) == 8 and "reject_request" in {t.name for t in tools}
+    assert len(tools) == 9 and "reject_request" in {t.name for t in tools}

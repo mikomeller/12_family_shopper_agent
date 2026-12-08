@@ -1,6 +1,6 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.1
+Version:   0.1.2
 Filename:  idealo_samples.md
 Pathname:  doc/research/idealo_samples.md
 Purpose:   Real response shapes of the live idealo MCP (https://mcp.idealo.com/mcp), recorded 2026-12-08, for the
@@ -54,3 +54,38 @@ Observed quirks:
  "priceTrend": {"history": [{"dateTime": 1794178799999, "price": 2899}]}}
 ```
 - `priceTrend.history[].price` is in cents (integer).
+
+## Category and age rating for the parent content filter (Task 16)
+The server reads both from idealo data it fetched itself (`src/content-rating.js`). The client and the model never supply them.
+- **Category.** `categoryId` in the chosen offer's `relocatorUrl` (`https://www.idealo.de/relocator/...?categoryId=N`).
+- **Age.** `get_product_details` fields `productSpecification` and `productOverview`: USK, PEGI, FSK, "Altersfreigabe",
+  "keine Jugendfreigabe" (read as 18) and the legal notice "unter 16/18 Jahren verboten".
+- "für Erwachsene" is NOT read as 18. idealo also uses it for adult bikes and clothes.
+- Fail closed: no product details or no `categoryId` gives category `null`. The wallet then answers `CONTENT_UNKNOWN` for teen and child.
+- An unknown `categoryId` maps to `other`, unless the product carries a USK or PEGI rating. Then it maps to `game`.
+
+Category IDs seen live on 2026-12-08:
+
+| Type | categoryId | Name |
+|---|---|---|
+| game | 32482 | PS5 |
+| game | 25476 | PS4 |
+| game | 15296 | PS3 |
+| game | 8494 | PC |
+| game | 32483 | Xbox Series X |
+| game | 25478 | Xbox One |
+| game | 15297 | Xbox 360 |
+| game | 29683 | Switch |
+| game | 32818 | Switch 2 |
+| game | 15294 | Retro |
+| game | 21160 | Videospiele |
+| alcohol | 10454 | Whisky |
+| alcohol | 11012 | Rum |
+| alcohol | 11013 | Wodka |
+| alcohol | 31857 | Gin |
+| alcohol | 26410 | Liköre |
+| alcohol | 10452 | Champagner, Sekt, Prosecco |
+| alcohol | 9902 | Weine |
+| alcohol | 16615 | Biere |
+
+Tobacco: no category ID found. None is invented.
