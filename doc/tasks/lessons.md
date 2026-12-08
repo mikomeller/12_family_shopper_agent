@@ -94,3 +94,7 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   *Rule:* publish ports on 127.0.0.1 by default; open them wider only by an explicit setting.
 - **2026-12-04 — A tunnel connection code works once.** The container's tunnel failed because the Mac tunnel had used the code.
   *Rule:* moving a Boris tunnel to another machine needs `--new-code` and a person's confirmation on trustboris.ai.
+- **2026-12-08 — PR #86 merged, but the Pages site did not update.** The `automerge` job merges with `GITHUB_TOKEN`, and
+  GitHub starts no other workflow from a push made with that token. A rerun of the failed deploy then found two artifacts.
+  *Rule:* after an automerge that touches `pitch/**` or `doc/design/**`, start `gh workflow run pages.yml --ref main` and
+  check the live URL; for a failed Pages deploy start a fresh run, never `gh run rerun`.

@@ -1,10 +1,11 @@
 # Author:    rhaveen-sa (with Claude Code)
-# Version:   0.1.1
+# Version:   0.1.2
 # Filename:  pages.yml
 # Pathname:  .github/workflows/pages.yml
 # Purpose:   Publish the project site to GitHub Pages on every push to main (and on demand).
 #            Site root = pitch/site/index.html (product page with screenshots and link-preview tags), /img/ its images,
 #            /pitch.html (the Rings deck), /plain.html (plain deck), /website.html (website mockup).
+#            A merge by the CI automerge job does not trigger the push event; that job starts this workflow by dispatch.
 #            One-time setup by a repo admin: Settings > Pages > Source: GitHub Actions.
 name: Pages
 on:
