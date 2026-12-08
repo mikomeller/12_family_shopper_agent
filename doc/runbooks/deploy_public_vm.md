@@ -163,6 +163,17 @@ reconnects without a person. Every caller still needs the project key, and the w
 A person is needed only on a new machine: a code that another machine used needs `--new-code` plus a confirmation on
 the trustboris.ai page (step 6).
 
+## Update the VM to the latest main
+On the VM in the repo folder. The tunnel shares the wallet's network (`network_mode: service:wallet`), so it must be
+recreated together with the wallet; a plain `restart tunnel` fails, and an old tunnel loses DNS ("failed to lookup address").
+```bash
+git pull --ff-only
+sudo docker compose -f compose.public.yaml --profile https build app wallet
+sudo docker compose -f compose.public.yaml --profile https up -d --force-recreate wallet tunnel app
+sudo docker compose -f compose.public.yaml logs --tail 3 tunnel   # Connected
+```
+Then check `curl -s -H "X-Family-Member: teen" https://<PUBLIC_URL>/api/state` (budgets JSON, not `tunnel_not_connected`).
+
 ## Before you switch
 - Stop the tunnel on the Mac first (Ctrl-C in its terminal). One project has one tunnel client.
 - If the tunnel container stops, the app shows an error for wallet actions (fail closed). Docker restarts it
