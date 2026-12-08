@@ -111,3 +111,8 @@ Purpose:   Lessons learned and the rules that prevent repeating mistakes; review
   and the built bundle, but not the messages the server builds at runtime (`src/server.js` order result).
   *Rule:* a wording cleanup greps `src/`, `web/` and `skills/` for the words, and checks one real result of each changed flow
   in the running app (order, refusal, approval), not only the static bundle.
+- **2026-12-08 — The VM update cut the wallet off from Boris.** I rebuilt and recreated only `wallet` and `app`. The tunnel runs
+  in the wallet's network (`network_mode: service:wallet`), so it lost DNS and stayed at "Connecting"; `restart tunnel` then failed.
+  The app answered `tunnel_not_connected`. Recreating the tunnel fixed it.
+  *Rule:* recreate `wallet tunnel app` together (`up -d --force-recreate`), and after every VM update check `/api/state` through
+  the public URL, not only the container health.
