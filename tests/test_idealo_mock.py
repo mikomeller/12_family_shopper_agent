@@ -1,5 +1,5 @@
-# Author:    mikomeller
-# Version:   0.1.1
+# Author:    mikomeller, rhaveen-sa
+# Version:   0.1.2
 # Filename:  test_idealo_mock.py
 # Pathname:  tests/test_idealo_mock.py
 # Purpose:   Tests of the idealo mock tool functions and fixtures (no MCP transport needed)
@@ -160,3 +160,21 @@ def test_hard_constraint_values():
     for q, ref in (("Der Hobbit", "hobbit-pb"), ("hobbit", "hobbit-pb"), ("headphones", "headphones-x1"),
                    ("coffee", "coffee-genuine"), ("rucksack", "backpack-inj")):
         assert ref in [r["product_ref"] for r in s.search_products_impl(q)["results"]]
+
+
+# ---- content facts for the parent content filter (Task 16) ----
+def test_rated_items_carry_content_facts_and_are_searchable():
+    gta = s.get_product_details_impl("gta6-ps5")
+    assert (gta["content_category"], gta["age_rating"]) == ("game", 18)
+    whisky = s.get_product_details_impl("whisky-12")
+    assert (whisky["content_category"], whisky["age_rating"]) == ("alcohol", 18)
+    assert [r["product_ref"] for r in s.search_products_impl("GTA 6")["results"]] == ["gta6-ps5"]
+    assert [r["product_ref"] for r in s.search_products_impl("whisky")["results"]] == ["whisky-12"]
+
+
+def test_other_items_carry_no_content_facts():
+    for ref in REFS:
+        if ref in ("gta6-ps5", "whisky-12"):
+            continue
+        d = s.get_product_details_impl(ref)
+        assert "content_category" not in d and "age_rating" not in d
