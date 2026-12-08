@@ -1,6 +1,6 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.8
+Version:   0.1.9
 Filename:  deploy_public_vm.md
 Pathname:  doc/runbooks/deploy_public_vm.md
 Purpose:   Run the public demo always-on on one small VM (Google Cloud e2-micro or a grokbot sandbox VM): safety model, prompt for the deploy agent, checks
@@ -91,6 +91,7 @@ TRUST_PROXY=1           # number of proxies in front of the app; 0 if none
 APP_BIND=0.0.0.0        # only if the VM's proxy reaches the app over the network; default 127.0.0.1
 APP_PORT=8080
 # optional: PUBLIC_CHAT_PER_HOUR=20  PUBLIC_CHAT_PER_DAY=300  PUBLIC_API_PER_MINUTE=120  PUBLIC_API_PER_DAY=20000
+#           PUBLIC_IDEALO_CALLS_PER_DAY=300
 ```
 Do not set `WALLET_DB`, `PUBLIC_DEMO` or `HOST` in this file; the image sets them.
 
@@ -153,7 +154,10 @@ Back to the sample catalogue: `docker compose -f compose.public.yaml run --rm -T
 then restart `app`. A new token file: repeat the Mac sign-in (see `doc/tasks/todo.md`, Task 17) and steps 1 to 3.
 
 Risk (owner accepted, 2026-12-08): every visitor searches idealo with the owner's idealo account. The per-IP and daily
-limits of `src/public-guard.js` still apply. If the refresh token expires, the VM falls back to the sample catalogue.
+limits of `src/public-guard.js` still apply.
+Daily cap (owner's decision, 2026-12-08): at most 300 idealo calls per UTC day in the public demo (`PUBLIC_IDEALO_CALLS_PER_DAY`,
+`src/idealo-quota.js`; a connect counts as one call). Above it the VM uses the sample catalogue until the next day, so
+the idealo trial limit of 500 calls per day is never used up. The count is in memory; an app restart starts it again. If the refresh token expires, the VM falls back to the sample catalogue.
 Proof 2026-12-08 on the Mac: `PUBLIC_DEMO=1` server with only the token file: log "live (saved sign-in verified)",
 `/api/idealo/status` catalogue live, connect and reconnect 403, Teen GTA 5 PS5 (19,94 €) -> `CONTENT_BLOCKED` "age 18 games".
 
