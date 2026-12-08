@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.5
+Version:   0.1.6
 Filename:  boris_agent_setup.md
 Pathname:  doc/runbooks/boris_agent_setup.md
 Purpose:   Runbook for the human: create the Family Buyer agent in Boris and set identity, gating, screening, throttle, cache, backup model (stories #9, #11-#16)
@@ -86,10 +86,10 @@ Matrix from `doc/design/wallet_mcp.md`. "Wallet" = enforced by the wallet. "Bori
 | idealo `get_product_price_history` | proposed visible | proposed visible | proposed visible |
 | `check_discount` | visible (read-only, all roles) | visible | visible |
 
-Content filter (Task 16, human step, not done, unverified at Boris):
-1. Allow `set_content_filter` for the parent role. Hide it for teen and child. The wallet answers `NOT_A_PARENT` anyway.
-2. Allow the new params `content_category` and `age_rating` on `place_order` and `request_approval`. Not checked at Boris yet: if the gateway drops them, the wallet answers `CONTENT_UNKNOWN` for teen and child orders.
-   The wallet then has no category and holds the order of a teen or child with `CONTENT_UNKNOWN`.
+Content filter (Task 16): verified on the public VM through the TrustBoris Agent Gateway (2026-12-08, main session): `/api/state` shows the filter; `set_content_filter` as parent 200, as teen 403 `NOT_A_PARENT`; the guided story ran, so `place_order` with the new params passes the gateway. Nothing had to be allowed at Boris: per-role gating at Boris is not in place, the wallet is the per-role gate.
+If per-role gating at Boris is set up later: allow `set_content_filter` for the parent only, and the params
+`content_category` and `age_rating` on `place_order` and `request_approval`. Without them the wallet holds teen and child
+orders with `CONTENT_UNKNOWN`.
 3. `check_budget` now also returns `max_age_rating` and `blocked_categories`.
 
 ## E. Screening with PII masking (story #13)

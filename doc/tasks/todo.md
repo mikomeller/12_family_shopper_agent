@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.23
+Version:   0.1.24
 Filename:  todo.md
 Pathname:  doc/tasks/todo.md
 Purpose:   Plan and progress tracker for 12_family_shopper_agent (setup first, then the build backlog lives in the GitHub Project)
@@ -485,7 +485,7 @@ Results (2026-12-08):
 - Phone layout (owner report): at 390 px the sticky top bar took 30% of the screen, the chat scrolled inside the page and
   prices wrapped. Fixed in `web/styles.css` (<= 640 px block) and `web/shopper-app.jsx` (toast clears after 5 s; story scroll
   works without the inner chat scroll). Checked in Chrome in a 390 px frame; page width 375 px, no sideways scroll.
-- Open: the TrustBoris Agent Gateway must allow `set_content_filter` (parent) and the new params (human step).
+- Done: the TrustBoris Agent Gateway path is verified on the public VM through the TrustBoris Agent Gateway (2026-12-08, main session): `/api/state` shows the filter; `set_content_filter` as parent 200, as teen 403 `NOT_A_PARENT`; the guided story ran, so `place_order` with the new params passes the gateway. Nothing had to be allowed at Boris: per-role gating at Boris is not in place, the wallet is the per-role gate.
 - Decided (owner, 2026-12-08): `POST /api/family/content-filter` stays open in the public demo, like the budget routes.
   Visitors can try the parent setting; the demo reset restores the defaults.
 
