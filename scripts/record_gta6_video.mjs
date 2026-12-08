@@ -1,29 +1,32 @@
 // Author:    rhaveen-sa
-// Version:   0.1.5
+// Version:   0.1.6
 // Filename:  record_gta6_video.mjs
 // Pathname:  scripts/record_gta6_video.mjs
 // Purpose:   Records the GTA 6 flow of the live demo as a short silent MP4 for the project site
 //            (pitch/site/img/demo_gta6.mp4, plus a poster image): Teen asks for GTA 6 (live idealo), it is above the
 //            budget, Teen asks a parent, the request shows the age 18 block, the parent approves.
 //            Needs the real model and live idealo on the server. Resets the demo wallet first (from the app's own page).
-// Usage:     FFMPEG=<path to ffmpeg> node scripts/record_gta6_video.mjs https://34-16-36-63.sslip.io/ [speed]
-//            ffmpeg: see scripts/record_demo_video.mjs. speed: playback speed-up, default 1.6. Waits for the model
-//            are shortened: no still frame lasts longer than 0.9 s in the video.
+// Usage:     FFMPEG=<path to ffmpeg> [PHONE=1] node scripts/record_gta6_video.mjs https://34-16-36-63.sslip.io/ [speed]
+//            ffmpeg: see scripts/record_demo_video.mjs. speed: playback speed-up, default 2. Waits for the model
+//            are shortened: no still frame lasts longer than 0.6 s in the video. PHONE=1 records a 390x844 phone
+//            (demo_gta6_phone.mp4 and demo_gta6_phone_poster.jpg).
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const url = process.argv[2] || "http://localhost:6274/";
-const speed = Number(process.argv[3]) || 1.6;
-const MAX_STILL = 0.9;
-const FAST = 10; // speed-up while the model works ("Agent is comparing offers")
+const speed = Number(process.argv[3]) || 2;
+const MAX_STILL = 0.6;
+const FAST = 30; // speed-up while the model works ("Agent is comparing offers")
 const fast = []; // [from, to] in seconds, same clock as the screencast timestamps
 const now = () => Date.now() / 1000;
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const out = resolve("pitch/site/img");
 const work = mkdtempSync(join(tmpdir(), "gta6-video-"));
-const W = 1280, H = 800;
+const PHONE = process.env.PHONE === "1";
+const [W, H, DSF] = PHONE ? [390, 844, 2] : [1280, 800, 1];
+const name = PHONE ? "demo_gta6_phone" : "demo_gta6";
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=9380", `--window-size=${W},${H}`, `--user-data-dir=${join(work, "profile")}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,7 +76,7 @@ try {
     }
   };
   await send("Page.enable"); await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: DSF, mobile: PHONE });
   await send("Page.navigate", { url }); await sleep(3500);
   // Fresh family wallet, from the app's own page (same origin), as the parent.
   const reset = await evalJs(`fetch('/api/demo/reset', { method: 'POST', headers: { 'content-type': 'application/json', 'X-Family-Member': 'parent' }, body: JSON.stringify({ confirm: 'reset-demo-wallet' }) }).then(r => r.status)`);
@@ -82,14 +85,14 @@ try {
   await send("Page.navigate", { url }); await sleep(3500);
   console.log("teen:", await signIn("Teen")); await sleep(1200);
 
-  await send("Page.startScreencast", { format: "jpeg", quality: 85, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
-  await sleep(1500);
+  await send("Page.startScreencast", { format: "jpeg", quality: 85, maxWidth: W * DSF, maxHeight: H * DSF, everyNthFrame: 1 });
+  await sleep(800);
   let n = await agentCount();
   console.log("ask GTA 6:", await clickButton("GTA 6"));
   let t0 = now();
   if (!(await waitAgent(n, 90))) throw new Error("no answer for GTA 6");
   fast.push([t0 + 1, now() - 0.5]);
-  await sleep(3500);
+  await sleep(2000);
   n = await agentCount();
   await say("Yes, please ask a parent for the cheapest offer."); await sleep(700);
   console.log("send:", await clickButton("Send"));
@@ -97,16 +100,16 @@ try {
   if (!(await waitFor(/Blocked by a parent setting/, 90))) throw new Error("no request with the age block");
   await waitAgent(n, 30);
   fast.push([t0 + 1, now() - 0.5]);
-  await sleep(1500);
-  await scrollToHeading("Waiting for parent approval"); await sleep(3000);
+  await sleep(800);
+  await scrollToHeading("Waiting for parent approval"); await sleep(1800);
   await scrollTop(); await sleep(800);
-  console.log("parent:", await signIn("Parent")); await sleep(1500);
-  await scrollToHeading("Waiting for parent approval"); await sleep(2000);
+  console.log("parent:", await signIn("Parent")); await sleep(1000);
+  await scrollToHeading("Waiting for parent approval"); await sleep(1400);
   const posterIndex = frames.length - 1; // Parent sees the request with the age block and the Approve button
   console.log("approve:", await clickButton("Approve"));
   if (!(await waitFor(/Grand Theft Auto 6[^\n]*\n[^\n]*(recorded|approved)/i, 30))) console.log("note: purchase line not matched, continuing");
-  await sleep(2500);
-  await scrollToHeading("Budgets"); await sleep(3000);
+  await sleep(1500);
+  await scrollToHeading("Budgets"); await sleep(2000);
   await send("Page.stopScreencast");
   console.log("frames:", frames.length, "first:", frames[0]?.t.toFixed(1), "last:", frames.at(-1)?.t.toFixed(1));
   for (const [a, b] of fast) console.log("fast window:", a.toFixed(1), b.toFixed(1), "frames inside:", frames.filter((f) => f.t >= a && f.t <= b).length);
@@ -114,13 +117,13 @@ try {
   if (frames.length < 10) throw new Error("recording failed");
 
   writeFileSync(join(work, "list.txt"), concatList(frames, fast).join("\n"));
-  const mp4 = join(out, "demo_gta6.mp4");
+  const mp4 = join(out, `${name}.mp4`);
   const r = spawnSync(ffmpeg, ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(work, "list.txt"),
-    "-vf", "fps=30,scale=1280:-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "26",
+    "-vf", `fps=30,scale=${PHONE ? 720 : 1280}:-2:flags=lanczos,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "26",
     "-movflags", "+faststart", "-an", mp4], { stdio: "inherit" });
   if (r.status !== 0) throw new Error("ffmpeg failed");
-  copyFileSync(frames[posterIndex].file, join(out, "demo_gta6_poster.jpg"));
-  console.log("written: pitch/site/img/demo_gta6.mp4 and demo_gta6_poster.jpg");
+  copyFileSync(frames[posterIndex].file, join(out, `${name}_poster.jpg`));
+  console.log(`written: pitch/site/img/${name}.mp4 and ${name}_poster.jpg`);
   code = 0;
 } catch (e) { console.log("error:", e.message); }
 chrome.kill(); process.exit(code);
