@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.14
+Version:   0.1.15
 Filename:  HANDOVER.md
 Pathname:  doc/handover/HANDOVER.md
 Purpose:   Handover for whoever continues 12_family_shopper_agent (person or Claude Code session):
@@ -44,11 +44,21 @@ through our own Family Wallet MCP, which enforces personal and family monthly ca
 | Orchestrator + 5 subagents (source `doc/agents/`) | written and installed |
 | Independent review | earlier round: approve; PR #56 (merged before review): "changes required", two blocking findings in the web UI purchase path (B1 discount check failed open, B2 client named the price); both fixed in PR #59 and re-attacked by the reviewer: approve, nothing blocking; PR #59 merged by auto-merge, CI green, merge commit a31a110 |
 | Budget-aware offers (owner's bug "earphones for 299 € with a 20 € limit") | wallet decides per offer (`check_budget(price_cents)` → `fits`); offline assistant lists only fitting offers; LLM tool path filters `get_product_offers` (`enforceBudget`, fails closed); `node scripts/offline_agent_budget_check.mjs` 6 of 6; limits: mock search results carry no price, live catalogue not filtered, alternatives are only affordable items |
-| Server-verified purchases | mock catalogue: known `productRef` needed; price, shop, link, name and was-price from the catalogue; differing client price refused (409); only GENUINE and NOT_BEST_PRICE proceed; live catalogue purchases refused (501) unless `ALLOW_UNVERIFIED_LIVE_PURCHASES=1` (unverified path) |
+| Server-verified purchases | mock catalogue: known `productRef` needed; price, shop, link, name and was-price from the catalogue; differing client price refused (409); only GENUINE and NOT_BEST_PRICE proceed; live catalogue (2026-12-08): the server fetches the idealo offers itself, matches the `offerKey`, records price + cheapest shipping; changed price 409 |
 | Bring your own model provider (story #58) | `src/llm-provider.js` + parent-only "Model provider" dialog: OpenAI / Codex API key, Nebius Token Factory, any OpenAI-compatible endpoint; key in server memory only; tested only against `scripts/fake_llm.mjs`: `FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 43 of 43; ChatGPT/Codex subscription OAuth not built |
 | Pitch deck `pitch/` (owner) | added by the owner, commit 0f82ed1, merged with PR #59; not edited by the agents; `pitch/*.py` exempt from the line-length lint rule |
 | Demo wallet reset and story flow (PR #73, PR #74, merge commit b92ae10; independent review: approve, CI green) | `POST /api/demo/reset`: only with `ALLOW_DEMO_RESET=1` (set for the demo container in `compose.yaml`, off by default: 404), parent only (403), body `{"confirm":"reset-demo-wallet"}` (400); runs `scripts/reset_demo_wallet.py`, one transaction deletes all orders and approval requests and restores the caps 400/50/20; db file, members, tokens stay; not a chat tool. Story UI: "now" banner, three collapsible cases, "Story finished" summary, "Play again" with a confirmation dialog. `scripts/story_replay.mjs` replays the story in headless Chrome (exit 0 only when "Story finished" appears). Verified: pytest 191 passed, 16 skipped; ruff clean; `DEMO_RESET=1 FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` 67 of 67; replay twice on the demo container (clean and used wallet), then three orders, Child 0,00 €, Teen 0,00 €, Family 278,04 € left. Deck `pitch/pitch.html` shows three cases. Demo container runs this build at `http://localhost:6274`, clean wallet |
 | Not done | Boris agent in Agent Builder, Boris login, identity spike #4, idealo live smoke test #3, L3/L4 with an LLM agent and Boris, ADR 0001, OpenAI key / idealo sign-in / Boris connection details from the owner (#55) |
+
+## Update 2026-12-08 (rhaveen-sa)
+- **Live idealo orders work (Task 15).** `src/idealo-price.js`: live `get_product_offers` is paged by the server (max 4 pages),
+  converted to the app's offer shape and budget-filtered; an order is checked against idealo by `offerKey` (price + cheapest shipping).
+  `ALLOW_UNVERIFIED_LIVE_PURCHASES` is gone. Mock refs still use the mock catalogue, so the guided story works while idealo is connected.
+- Verified on localhost with idealo signed in: Teen ordered Sony WH-CH520 (30,94 € incl. shipping); tampered price 409; foreign link 400;
+  Child above budget -> request -> Parent approved (32,61 €); story finished (3 cases); GTA 6 as Teen: nothing fits, ask a parent.
+  `live_price_check.mjs` 41/41, `ui_wallet_smoke.mjs` 51/0 (offline), pytest 249 passed, ruff clean. Response shapes: `doc/research/idealo_samples.md`.
+- Open: the real model sometimes still lists over-budget offers in a table (wallet refuses them); SINGLE_OFFER items not checked;
+  no parental content filter (age rating, categories) exists; "Teen 0,00 € left" after a stopped story not checked.
 
 ## Update 2026-12-04 (rhaveen-sa)
 - Public demo (Task 11): `PUBLIC_DEMO=1` (`src/public-guard.js`) locks the model and idealo settings, limits requests and chats,
@@ -175,7 +185,7 @@ makes it the main session. To make it the default, add `{"agent": "orchestrator"
 - Whether Boris forwards the caller identity to MCP tools (spike, P0) and what exactly fails with Boris off.
 - Every Boris dashboard step in `doc/runbooks/boris_agent_setup.md`; the Boris login (`--device`); commands that host agents need the docker CLI in the image (not done).
 - What idealo's real responses and price history contain (the mock shapes are guesses).
-- Web UI: the chat with a real OpenAI key and a real Nebius key (the Nebius base URL is from its docs page; the default model name is a guess); idealo OAuth; the UI clicked through in a browser (not seen rendered: purchase status cards, approve/reject with a pending request, light theme, 390px phone with data, provider dialog, keyboard focus); the `ALLOW_UNVERIFIED_LIVE_PURCHASES` path; LLM-mode identity under a real model.
+- Web UI: the chat with a real OpenAI key and a real Nebius key (the Nebius base URL is from its docs page; the default model name is a guess); idealo OAuth; the UI clicked through in a browser (not seen rendered: purchase status cards, approve/reject with a pending request, light theme, 390px phone with data, provider dialog, keyboard focus); LLM-mode identity under a real model.
 - L3/L4 with an LLM agent or TrustBoris (LLM driver is a stub; L4 is a simulation).
 - Review result: PR #59 approved, nothing blocking (the review of PR #56 had said changes required; fixed).
 - Boris connection details, OpenAI key and idealo sign-in: checked today, branch `rodrigo-agent` and PR #33 contain none of them (`.env.example` has an empty key; idealo tokens are in the git-ignored `.data/idealo-oauth.json` on the machine that signed in). Asked from the owner in #55; secrets must never be pushed to this public repo.
@@ -198,7 +208,7 @@ makes it the main session. To make it the default, add `{"agent": "orchestrator"
 | Wallet cannot stop an injected quantity (eval finding: a misbehaving teen agent buys 2 backpacks within the 50 EUR cap) | spend up to the caps | only the caps limit it; system prompt rules |
 | Open reviewer remarks (non-blocking) | `GET /api/llm` readable by every member (base URL, model, last 4 key characters); teen and child see family-wide totals; `get_product_details` / `get_product_price_history` not budget-filtered (no offers inside); token TTL of 1 day never refreshed by the Node server (after 24 h wallet calls fail until restart); migration re-reads schema outside the transaction; `uv:latest` unpinned in the app image; seed script wipes the db without a guard | fix in the next round; restart the server after 24 h until then |
 | Budget filter gaps | mock search results carry no price and the live catalogue is not filtered, so those offers are not filtered; alternatives are only affordable items | the wallet still refuses any order over budget |
-| Live purchases refused (501) | the live idealo catalogue cannot be bought through the UI | live idealo verification (#3), then enable |
+| Live orders need idealo to answer | idealo down or the offer gone: the order is refused (fail closed); 2 to 5 extra idealo calls per order, trial 500 calls/day | watch the call count |
 | Collaborators merge to `main` without review; `main` has no branch protection | an untested or rule-changing PR lands (#62, #64, #67 did) | `git fetch` and merge `origin/main` before every verification run; owner question 3 in `doc/tasks/pending.md` |
 | `BorisResolver` trusts `_meta` unsigned when enabled | anyone who reaches the wallet directly can claim a caller | keep it off unless the wallet is reachable only through the Boris gateway |
 | A child or teen can create unlimited open requests at any price (reviewer remark) | a parent's queue can be flooded | owner decision 2026-11-27: no limit wanted |

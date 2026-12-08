@@ -1,6 +1,6 @@
 <!--
 Author:    mikomeller, rhaveen-sa
-Version:   0.1.18
+Version:   0.1.19
 Filename:  README.md
 Pathname:  README.md
 Purpose:   Overview, structure and first-time setup of 12_family_shopper_agent
@@ -73,8 +73,9 @@ Parent / Teen / Child  →  web app (React + Node)  →  your LLM (OpenAI, Nebiu
 ```
 - The Node server starts one wallet process per family member, each with a signed member token. The browser never decides a limit.
 - Orders are recorded in the wallet with the shop and a link to the offer. The app does not pay the shop.
-- With the live idealo catalogue the server cannot yet verify a price to the cent, so it refuses the order by default.
-  Set `ALLOW_UNVERIFIED_LIVE_PURCHASES=1` to record live orders anyway (marked `priceVerified: false`). Search and comparison are live either way.
+- Live idealo orders: the server asks idealo for the offers itself, finds the chosen offer by its `offerKey` and records
+  price plus cheapest shipping. A changed price, a gone offer or a foreign link is refused (`src/idealo-price.js`).
+  Live offers are budget-filtered by the wallet like the sample catalogue.
 - Diagrams: [`doc/diagrams/family_buyer_architecture.mmd`](doc/diagrams/family_buyer_architecture.mmd),
   [`doc/diagrams/purchase_decision_sequence.mmd`](doc/diagrams/purchase_decision_sequence.mmd).
   Research: [`doc/research/affinidi_boris_idealo.md`](doc/research/affinidi_boris_idealo.md).
@@ -103,7 +104,7 @@ uv run python scripts/demo.py    # walks the main flows against the real wallet,
 ## Known limits
 - The account switcher (Parent, Teen, Child) is a simple sign-in, not authentication. Real caller identity should come from TrustBoris.
 - Orders are recorded, not paid. Payment could come later from Affinidi Agent Pay.
-- Live idealo orders need `ALLOW_UNVERIFIED_LIVE_PURCHASES=1` until the server can verify live prices. The discount check runs on the sample catalogue only.
+- The discount check runs on the sample catalogue only. Live search results and product details are not budget-filtered (offers are).
 - The scenario evals run at the tool layer, not yet with a language model.
 
 ## Structure
@@ -163,7 +164,7 @@ docker compose up -d --build app      # builds and starts the web UI + wallet
 - Smoke tests with the server running: `node scripts/ui_wallet_smoke.mjs` (62 of 62 with `FAKE_LLM=1` and `scripts/fake_llm.mjs` running, last run 2026-11-27 evening) and
   `node scripts/offline_agent_budget_check.mjs` (10 of 10). Provider path against a local fake server: `node scripts/fake_llm.mjs`, then
   `FAKE_LLM=1 node scripts/ui_wallet_smoke.mjs` (62 of 62).
-- No automated test covers a real OpenAI or Nebius key, the live idealo sign-in or the `ALLOW_UNVERIFIED_LIVE_PURCHASES` path.
+- No automated test covers a real OpenAI or Nebius key or the live idealo sign-in. `node scripts/live_price_check.mjs` tests the live price check offline.
   The owner reports the live idealo MCP and an own model key working in the app (2026-11-27).
 
 ## For the team: first-time GitHub setup (from your clone)
