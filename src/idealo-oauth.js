@@ -1,9 +1,16 @@
+// Author:    mikomeller, rhaveen-sa
+// Version:   0.1.1
+// Filename:  idealo-oauth.js
+// Pathname:  src/idealo-oauth.js
+// Purpose:   idealo MCP sign-in (OAuth, callback on localhost:6274) and the token store. IDEALO_OAUTH_FILE moves the store
+//            (public VM: its own volume). verifySavedIdealoTokens checks saved tokens without a browser, because the public
+//            demo locks the connect route.
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
 
-const oauthPath = path.resolve(".data/idealo-oauth.json");
+const oauthPath = path.resolve(process.env.IDEALO_OAUTH_FILE || ".data/idealo-oauth.json");
 const serverUrl = process.env.IDEALO_MCP_URL || "https://mcp.idealo.com/mcp";
 const callbackUrl = "http://localhost:6274/oauth/callback";
 let store = { clients: {}, tokens: {}, lastIssuer: null, verifier: null, discovery: null, state: null };
@@ -160,6 +167,23 @@ export async function connectIdealoTools() {
     await client.close().catch(() => {});
     throw new Error(connectionIssue);
   }
+}
+
+// Check saved tokens with idealo once (list tools; the SDK refreshes an expired access token). No browser is needed, so the
+// public demo can go live with a token file copied to the VM. A failed check is retried at most every 5 minutes.
+const RECHECK_MS = 5 * 60 * 1000;
+let lastAutoCheck = 0;
+export async function verifySavedIdealoTokens({ force = false } = {}) {
+  await load();
+  if (toolsVerified) return true;
+  if (!store.tokens[store.lastIssuer || "default"]?.access_token) return false;
+  if (!force && Date.now() - lastAutoCheck < RECHECK_MS) return false;
+  lastAutoCheck = Date.now();
+  try {
+    const { client } = await connectIdealoTools();
+    await client.close().catch(() => {});
+    return true;
+  } catch { return false; }
 }
 
 export { UnauthorizedError };

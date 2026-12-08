@@ -1,5 +1,5 @@
 // Author:    rodrigo, mikomeller, rhaveen-sa
-// Version:   0.1.9
+// Version:   0.1.11
 // Filename:  server.js
 // Pathname:  src/server.js
 // Purpose:   Node server of the Family Shopper web app: chat with the model, idealo MCP (live or sample catalogue),
@@ -16,7 +16,7 @@ import { offlineReply } from "./offline-agent.js";
 import * as llm from "./llm-provider.js";
 import { connectMockTools, mockCatalogueCall } from "./mock-catalogue.js";
 import { isPublicDemo, publicGuard, publicLlmView, securityHeaders } from "./public-guard.js";
-import { beginIdealoConnection, connectIdealoTools, finishIdealoAuthorization, getIdealoAuthStatus, resetIdealoConnection } from "./idealo-oauth.js";
+import { beginIdealoConnection, connectIdealoTools, finishIdealoAuthorization, getIdealoAuthStatus, resetIdealoConnection, verifySavedIdealoTokens } from "./idealo-oauth.js";
 import { liveOffersForModel, mcpCallTool, verifyLiveOffer } from "./idealo-price.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +24,8 @@ const skillPath = path.join(root, "skills", "family-shopper", "SKILL.md");
 const app = express();
 const offlineMode = () => llm.mode() === "offline-mock";
 // Catalogue: the live idealo MCP only when its OAuth is connected; otherwise the idealo mock (also for a live LLM).
-const usingMock = async () => offlineMode() || !(await getIdealoAuthStatus()).connected;
+// Saved tokens are checked by the server itself (throttled), so a VM without a browser can go live.
+const usingMock = async () => offlineMode() || !(await verifySavedIdealoTokens()) || !(await getIdealoAuthStatus()).connected;
 // Public demo: strict routing, so /API/LLM or /api/llm/ never reach a route (second layer behind the guard's path
 // normalisation). Must be set before the first app.use, because Express creates its router then.
 if (isPublicDemo()) { app.set("case sensitive routing", true); app.set("strict routing", true); }
@@ -130,8 +131,10 @@ async function verifyOrder({ callerId, memberName, productName, priceEur, produc
       if (verdict !== "GENUINE" && verdict !== "NOT_BEST_PRICE") return fail(409, "Not recorded: the discount could not be verified.", { verdict: verdict || "UNKNOWN" });
       if (verdict === "NOT_BEST_PRICE") verdict = "NOT_BEST_PRICE (a cheaper offer exists)";
     }
-    // The sample catalogue holds only family items (books, toys, school things): no age rating, category "other".
-    order = { product_name: String(details.title || ref), shop: String(chosen.shop || "idealo"), deep_link: chosen.deep_link, price_cents: chosen.total_cents, content_category: "other", age_rating: null };
+    // Content facts come from the server's own catalogue call, never from the client. Most sample items carry none: "other".
+    const category = ["game", "alcohol", "tobacco", "adult", "other"].includes(details.content_category) ? details.content_category : "other";
+    const age = Number.isInteger(details.age_rating) && details.age_rating >= 0 && details.age_rating <= 21 ? details.age_rating : null;
+    order = { product_name: String(details.title || ref), shop: String(chosen.shop || "idealo"), deep_link: chosen.deep_link, price_cents: chosen.total_cents, content_category: category, age_rating: age };
   }
   return { order, verdict, priceVerified };
 }
@@ -535,3 +538,4 @@ if (process.env.SERVE_DIST === "1") {
 const port = Number(process.env.PORT || 3001);
 const host = process.env.HOST || "127.0.0.1";
 app.listen(port, host, () => console.log(`Family Shopper server is ready at http://${host}:${port}${offlineMode() ? " (offline demo: idealo mock, no LLM)" : ""}`));
+if (!offlineMode()) verifySavedIdealoTokens({ force: true }).then((live) => console.log(`idealo catalogue: ${live ? "live (saved sign-in verified)" : "mock (no verified sign-in)"}`));

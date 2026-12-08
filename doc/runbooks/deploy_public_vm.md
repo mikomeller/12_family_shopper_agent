@@ -129,6 +129,34 @@ Costs and limits: the e2-micro and 30 GB standard disk are in the free tier; the
 3.65 USD per month (not verified). Delete with `gcloud compute instances delete shopper --zone us-central1-a` and
 `gcloud compute addresses delete shopper-ip --region us-central1`.
 
+## Live idealo on the VM (2026-12-08)
+
+The VM cannot sign in to idealo itself: idealo returns the sign-in only to `http://localhost:6274/oauth/callback`, and the
+public demo locks the connect, reconnect and callback routes. So the sign-in is made on the Mac, into a separate file, and
+copied to the VM. Without the file the VM uses the sample catalogue (with GTA 6 and a whisky for the content filter).
+
+- The Mac file: `.data/vm-idealo-oauth.json` in the main checkout (git-ignored, mode 600). It has its own refresh token,
+  separate from the Mac's `.data/idealo-oauth.json`, so the Mac and the VM do not cancel each other's sign-in.
+- On the VM the app reads `IDEALO_OAUTH_FILE=/idealo/idealo-oauth.json` on the volume `idealo-auth`, mounted only in `app`.
+- The server checks the saved sign-in at start and at most every 5 minutes (`verifySavedIdealoTokens`). No browser is needed.
+
+Steps (after the VM runs a `main` that contains this change):
+1. Mac: `scp .data/vm-idealo-oauth.json <vm>:/tmp/idealo-oauth.json`
+2. VM, in the repo folder:
+   `docker compose -f compose.public.yaml run --rm -T --no-deps app sh -c 'umask 077; cat > /idealo/idealo-oauth.json' < /tmp/idealo-oauth.json && rm /tmp/idealo-oauth.json`
+   (runs as the `app` user, so the server can save renewed tokens)
+3. VM: `docker compose -f compose.public.yaml restart app`, then `docker compose -f compose.public.yaml logs --tail 5 app`
+   shows "idealo catalogue: live (saved sign-in verified)".
+4. Check: `curl -s https://<PUBLIC_URL>/api/idealo/status` shows `"catalogue":"live"`; `POST /api/idealo/connect` stays 403.
+
+Back to the sample catalogue: `docker compose -f compose.public.yaml run --rm -T --no-deps app rm -f /idealo/idealo-oauth.json`,
+then restart `app`. A new token file: repeat the Mac sign-in (see `doc/tasks/todo.md`, Task 17) and steps 1 to 3.
+
+Risk (owner accepted, 2026-12-08): every visitor searches idealo with the owner's idealo account. The per-IP and daily
+limits of `src/public-guard.js` still apply. If the refresh token expires, the VM falls back to the sample catalogue.
+Proof 2026-12-08 on the Mac: `PUBLIC_DEMO=1` server with only the token file: log "live (saved sign-in verified)",
+`/api/idealo/status` catalogue live, connect and reconnect 403, Teen GTA 5 PS5 (19,94 €) -> `CONTENT_BLOCKED` "age 18 games".
+
 ## Always-on tunnel
 The tunnel service runs `boris tunnel` with `--yes` (owner's decision, 2026-12-04). A restart, a crash or a VM reboot
 reconnects without a person. Every caller still needs the project key, and the wallet still checks each member token.
