@@ -1,6 +1,6 @@
 <!--
 Author:    rhaveen-sa
-Version:   0.1.7
+Version:   0.1.8
 Filename:  deploy_public_vm.md
 Pathname:  doc/runbooks/deploy_public_vm.md
 Purpose:   Run the public demo always-on on one small VM (Google Cloud e2-micro or a grokbot sandbox VM): safety model, prompt for the deploy agent, checks

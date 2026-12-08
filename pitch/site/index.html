@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
 Author:    rhaveen-sa
-Version:   0.1.3
+Version:   0.1.4
 Filename:  index.html
 Pathname:  pitch/site/index.html
 Purpose:   GitHub Pages home: the product with real screenshots, plus Open Graph tags so a shared link
@@ -46,7 +46,10 @@ h1 span{background:linear-gradient(90deg,#34c759,#0a84ff,#ff9f0a);-webkit-backgr
 .ghost{border:1px solid #3a3a3c}
 .note{color:#6e6e73;font-size:14px;margin-top:14px}
 figure{margin:24px 0 0}
-figure img{width:100%;border-radius:18px;border:1px solid #2c2c2e;box-shadow:0 30px 90px rgba(10,132,255,.18);display:block}
+figure img{width:100%;height:auto;border-radius:18px;border:1px solid #2c2c2e;box-shadow:0 30px 90px rgba(10,132,255,.18);display:block}
+figure a{display:block;border-radius:18px;transition:transform .2s}
+figure a:hover{transform:translateY(-2px)}
+figure a:focus-visible{outline:2px solid #0a84ff;outline-offset:4px}
 figcaption{color:#6e6e73;font-size:14px;margin-top:12px}
 h2{font-size:32px;letter-spacing:-.6px;margin:88px 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
@@ -81,8 +84,8 @@ footer{color:#6e6e73;font-size:14px;padding:80px 0 48px}
 </header>
 
 <figure>
-  <img src="img/demo_story_finished.png" alt="The app after the guided story: a table of three cases, the decision trail and the family budgets" width="1440" height="913">
-  <figcaption>The guided story, finished. One order fits the child's budget. Two go above a budget, the wallet refuses them, and a parent approves.</figcaption>
+  <a href="https://34-16-36-63.sslip.io/" aria-label="Open the live demo"><img src="img/demo_story_finished.png" alt="The app after the guided story: a table of three cases, the decision trail and the family budgets" width="1440" height="913"></a>
+  <figcaption>The guided story, finished. Tap the picture to try it live. One order fits the child's budget. Two go above a budget, the wallet refuses them, and a parent approves.</figcaption>
 </figure>
 
 <h2>What the agent may do alone</h2>
@@ -96,7 +99,7 @@ footer{color:#6e6e73;font-size:14px;padding:80px 0 48px}
 
 <h2>Above the budget, a parent steps in</h2>
 <figure>
-  <img src="img/demo_parent_steps_in.png" alt="A child asks for a board game above the budget. The decision trail shows the refusal and the request to a parent" width="1440" height="913" loading="lazy">
+  <a href="https://34-16-36-63.sslip.io/" aria-label="Open the live demo"><img src="img/demo_parent_steps_in.png" alt="A child asks for a board game above the budget. The decision trail shows the refusal and the request to a parent" width="1440" height="913" loading="lazy"></a>
   <figcaption>The child asks for a board game. The cheapest offer is above the budget, so the wallet refuses. The child asks a parent.</figcaption>
 </figure>
 
